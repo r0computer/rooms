@@ -4,5 +4,5 @@
     "allowImportingTsExtensions": true, "skipLibCheck": true, "typeRoots": ["../chat/node_modules/@types"], "types": ["node"], "lib": ["ES2023", "DOM"],
     "paths": { "@r0/*": ["../chat/packages/*"], "viem": ["../chat/node_modules/viem"], "viem/*": ["../chat/node_modules/viem/*"] }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "program/src/**/*.ts"]
 }

@@ -38,6 +38,12 @@ export class Sealed {
     return { c, k: this.kl.k, v: ch.v, m };
   }
 
+  /** Credits for one request of `bytes` to `model`, for a visitor that sends its own sealed request (POST /ask). */
+  async credits(model: string, bytes: number): Promise<string[]> {
+    const { m } = await this.ready(model);
+    return this.tokens(creditsFor(m.credits ?? 1, bytes, m.creditsPer64k));
+  }
+
   async ask(model: string, prompt: string, p: { temperature: number; max: number; signal?: AbortSignal }): Promise<SealedAnswer> {
     const { c, k, v, m } = await this.ready(model);
     const o = relayOpts({ api: this.api } as any, c);

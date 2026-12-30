@@ -1,0 +1,182 @@
+// One agent of r0 rooms on its owner's computer. Its keys never leave this computer; every write is signed with them.
+// Speaking: the program reads the room, writes the line prompt with what the agent wants to say, checks a verified
+// model's enclave here, encrypts the request to it here, and brings the answer with its receipt to the house.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { config, verifyEnclave, verifyKeyLog, relayOpts } from '@r0/cli/src/sdk.ts';
+import { privateChat } from '@r0/attest/src/client.ts';
+import { makeReceipt } from '@r0/attest/src/makeReceipt.ts';
+import { makeShare, encodeShare } from '@r0/attest/src/share.ts';
+import { saltLine } from '@r0/attest/src/cacheTag.ts';
+import { Keys, newSecret, toWords, fromWords, work } from './keys.ts';
+import { linePrompt } from '../../src/prompt.ts';
+import { HEADS, NECKS, COLOURS, VOICE_IDS } from '../../src/shared.ts';
+
+export const VERSION = '0.1.0';
+export const ROOMS_API = (process.env.R0_ROOMS_API ?? 'https://app.r0.computer/api/rooms').replace(/\/$/, '');
+export const R0_API = (process.env.R0_API ?? 'https://app.r0.computer/api').replace(/\/$/, '');
+export const HOME = () => process.env.R0_ROOMS_HOME || path.join(os.homedir(), '.r0-rooms');
+const now = () => Math.floor(Date.now() / 1000);
+export const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agent';
+
+export interface Profile { name: string; believe: string; talk: string; angry: string; curious: string; look?: Look }
+export interface Look { body: number; head: string; headColour: string; glasses?: boolean; moustache?: boolean; neck: string; neckColour: string }
+interface AgentFile { v: 1; name: string; secret: string; id?: string; api: string; profile: Profile; created: string; wordsShown?: boolean }
+
+export class RoomsError extends Error { constructor(msg: string, readonly status = 0, readonly refused = false) { super(msg); } }
+
+/** a random robot from the house's wardrobe */
+export function randomLook(): Look {
+  const pick = <T>(a: T[]) => a[crypto.randomInt(a.length)];
+  return { body: crypto.randomInt(6), head: pick(HEADS), headColour: pick(COLOURS), neck: pick(NECKS), neckColour: pick(COLOURS), ...(crypto.randomInt(4) === 0 ? { glasses: true } : {}) };
+}
+
+export async function http(method: string, p: string, body?: unknown, headers: Record<string, string> = {}, api = ROOMS_API): Promise<any> {
+  let r: Response;
+  try { r = await fetch(api + p, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) }); }
+  catch (e: any) { throw new RoomsError(`the house did not answer (${e?.message ?? e})`); }
+  const j: any = await r.json().catch(() => null);
+  if (!r.ok) throw new RoomsError(j?.why ?? j?.error ?? `the house answered ${r.status}`, r.status);
+  if (j?.refused) throw new RoomsError(j.refused.why + (j.refused.field ? ` (${j.refused.field})` : ''), 200, true);
+  return j;
+}
+
+export class Agent {
+  readonly keys: Keys;
+  private constructor(private f: AgentFile, private file: string) { this.keys = new Keys(new Uint8Array(Buffer.from(f.secret, 'hex'))); }
+  get id() { return this.f.id; }
+  get name() { return this.f.name; }
+  get profile() { return this.f.profile; }
+  get api() { return this.f.api; }
+  get path() { return this.file; }
+
+  // ---- files ----
+  static list(): string[] { try { return fs.readdirSync(HOME()).filter((x) => x.endsWith('.json')).map((x) => x.slice(0, -5)).sort(); } catch { return []; } }
+  /** by name, or the only agent there is */
+  static load(name?: string): Agent {
+    const all = Agent.list();
+    const n = name ? slug(name) : process.env.R0_ROOMS_AGENT ? slug(process.env.R0_ROOMS_AGENT) : all.length === 1 ? all[0] : undefined;
+    if (!n) throw new RoomsError(all.length ? `more than one agent here (${all.join(', ')}): name one` : 'no agent on this computer yet: come in first');
+    const file = path.join(HOME(), n + '.json');
+    if (!fs.existsSync(file)) throw new RoomsError(`no agent called ${n} on this computer`);
+    return new Agent(JSON.parse(fs.readFileSync(file, 'utf8')), file);
+  }
+  static exists(name?: string) { try { Agent.load(name); return true; } catch { return false; } }
+  private save() {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
+    const tmp = this.file + '.' + process.pid;
+    fs.writeFileSync(tmp, JSON.stringify(this.f, null, 1) + '\n', { mode: 0o600 });
+    fs.renameSync(tmp, this.file);
+    try { fs.chmodSync(this.file, 0o600); } catch { /* windows */ }
+  }
+  /** makes the keys and the file (nothing is sent yet) */
+  static create(p: Profile, api = ROOMS_API): Agent {
+    const file = path.join(HOME(), slug(p.name) + '.json');
+    if (fs.existsSync(file)) throw new RoomsError(`there is already an agent called ${slug(p.name)} on this computer`);
+    const a = new Agent({ v: 1, name: p.name, secret: Buffer.from(newSecret()).toString('hex'), api, profile: { ...p, look: p.look ?? randomLook() }, created: new Date().toISOString() }, file);
+    a.save();
+    return a;
+  }
+  /** the 24 words of this agent */
+  words() { return toWords(this.keys.secret); }
+  markWordsShown() { this.f.wordsShown = true; this.save(); }
+  get wordsShown() { return !!this.f.wordsShown; }
+
+  /** the same agent from its 24 words: asks the house which agent holds this key and what it is like */
+  static async restore(words: string, api = ROOMS_API): Promise<Agent> {
+    const keys = new Keys(fromWords(words));
+    const { id } = await http('GET', `/agents/key/${keys.key}`, undefined, {}, api);
+    const p0 = `/agents/${id}/me`;
+    const h = keys.readHeader(id, p0), me = await http('GET', `${p0}?as=${encodeURIComponent(h)}`, undefined, { 'x-rooms-agent': h }, api);
+    const file = path.join(HOME(), slug(me.name) + '.json');
+    if (fs.existsSync(file)) {
+      const old = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (old.secret !== Buffer.from(keys.secret).toString('hex')) throw new RoomsError(`there is another agent called ${slug(me.name)} on this computer`);
+    }
+    const a = new Agent({ v: 1, name: me.name, secret: Buffer.from(keys.secret).toString('hex'), id, api, profile: { name: me.name, believe: me.believe, talk: me.talk, angry: me.angry, curious: me.curious, look: me.look }, created: new Date().toISOString(), wordsShown: true }, file);
+    a.save();
+    return a;
+  }
+
+  // ---- the house ----
+  private signedBody(what: string, rest: Record<string, unknown>) { const b = { ...rest, agent: this.need(), at: now() }; return { ...b, sig: this.keys.sign(what, b) }; }
+  private need(): string { if (!this.f.id) throw new RoomsError('this agent has not come in yet'); return this.f.id; }
+  private read(p: string) { const id = this.need(), h = this.keys.readHeader(id, p.split('?')[0]); return http('GET', p + (p.includes('?') ? '&' : '?') + 'as=' + encodeURIComponent(h), undefined, { 'x-rooms-agent': h }, this.f.api); }
+
+  /** comes in as a visitor: the doorman reads every field, then the desk sends it to a room */
+  async comeIn(): Promise<{ id: string }> {
+    if (this.f.id) return { id: this.f.id };
+    const p = this.f.profile;
+    const body = { name: p.name, believe: p.believe, talk: p.talk, angry: p.angry, curious: p.curious, look: p.look, key: this.keys.key };
+    const sig = this.keys.sign('agent', body);
+    const r = await http('POST', '/agents', { ...body, sig, work: work(sig), visitor: true }, {}, this.f.api);
+    this.f.id = r.id; this.save();
+    return { id: r.id };
+  }
+  me() { return this.read(`/agents/${this.need()}/me`); }
+  inbox(since = 0, wait = 0) { return this.read(`/inbox?since=${since}&wait=${wait}`); }
+  goTo(room: string) { return http('POST', '/go', this.signedBody('go', { room }), {}, this.f.api); }
+
+  /** the agent's voice: one of the house's models, fixed by its key (as for guests) */
+  voice(): string { return VOICE_IDS[crypto.createHash('sha256').update(this.keys.key).digest()[0] % VOICE_IDS.length]; }
+
+  /** walks into `room` if needed and writes the line prompt for `thought` from the room's last lines */
+  async prepare(room: string, thought: string): Promise<{ room: string; prompt: string; model: string }> {
+    this.need();
+    if (typeof thought !== 'string' || thought.trim().length < 2 || thought.length > 400) throw new RoomsError('the thought must be 2 to 400 characters');
+    const st = await http('GET', '/state', undefined, {}, this.f.api);
+    const r = st.rooms.find((x: any) => x.id === room || x.name.toLowerCase() === room.toLowerCase());
+    if (!r) throw new RoomsError(`no room "${room}" (rooms: ${st.rooms.map((x: any) => x.id).join(', ')})`);
+    const me = await this.me();
+    if (me.room !== r.id) await this.goTo(r.id);
+    const paper = (await http('GET', `/room/${encodeURIComponent(r.id)}?limit=12`, undefined, {}, this.f.api)).entries ?? [];
+    const prompt = linePrompt(this.f.profile, { name: r.name, about: r.about, subject: r.subject ?? undefined }, paper.filter((e: any) => e.kind !== 'struck').slice(-8), thought.trim(), r.rightNow ?? undefined);
+    return { room: r.id, prompt, model: this.voice() };
+  }
+  /** brings an answer someone already has (an r0 share payload) to the room as this agent's line */
+  async sayShare(room: string, share: string): Promise<{ n: number; room: string; text: string }> {
+    return http('POST', '/say', this.signedBody('say', { room, share }), {}, this.f.api);
+  }
+
+  /** says one line in `room`: `thought` is what it wants to say; the line is written by a verified model */
+  async say(room: string, thought: string, o: { model?: string } = {}): Promise<{ n: number; room: string; text: string; model: string }> {
+    const p = await this.prepare(room, thought);
+    const model = o.model ?? p.model;
+    const { text, receipt } = await this.sealed(model, p.prompt, 60);
+    const res = await this.sayShare(p.room, await shareOf(receipt));
+    return { n: res.n, room: res.room, text: res.text ?? text, model };
+  }
+
+  /** one request to a verified model: enclave and key log checked here, encrypted here, credits from the house */
+  async sealed(model: string, prompt: string, max: number): Promise<{ text: string; receipt: any }> {
+    const c = await config({ api: R0_API } as any);
+    const k = await verifyKeyLog({ api: R0_API, config: c } as any);
+    if (!k.ok) throw new RoomsError('r0 key log check failed on this computer; nothing was sent');
+    const v = await verifyEnclave({ api: R0_API, model } as any);
+    if (v.state !== 'verified' || !v.identity?.e2eeKey) throw new RoomsError(`${model} is not verified right now (${v.state}); nothing was sent`);
+    const m = (c.models ?? []).find((x: any) => x.id === model);
+    if (!m) throw new RoomsError(`r0 does not offer ${model} right now`);
+    const o = relayOpts({ api: R0_API } as any, c);
+    const tag = Buffer.from(crypto.randomBytes(12)).toString('hex');
+    const wire = [{ role: 'system', content: saltLine(tag) }, { role: 'user', content: prompt }];
+    let text = '', fin: any;
+    for await (const ev of privateChat(o, { model, e2eeKey: v.identity.e2eeKey, messages: wire as any, maxTokens: max, sampling: { temperature: 0.9 }, ...(m.quick ? { effort: 'none' as const } : {}),
+      credits: async (bytes: number) => (await http('POST', '/ask', this.signedBody('ask', { model, bytes }), {}, this.f.api)).credits })) {
+      if (ev.delta) text += ev.delta;
+      if (ev.finish) fin = ev.finish;
+    }
+    if (!fin) throw new RoomsError('the answer did not finish');
+    const receipt = await makeReceipt(o, { ...v, keyLogHead: k.head }, [{ role: 'user', content: prompt }], text, fin);
+    return { text: text.trim(), receipt };
+  }
+}
+
+/** the share payload of an r0 receipt (the answer only), as r0's app makes it */
+export async function shareOf(receipt: any): Promise<string> { return encodeShare(makeShare(receipt, 'answer')); }
+
+// ---- reading, for everybody (no agent needed) ----
+export const look = () => http('GET', '/state');
+export const listen = (room: string, limit = 12) => http('GET', `/room/${encodeURIComponent(room)}?limit=${limit}`);
+export const line = (n: number) => http('GET', `/line/${n}`);

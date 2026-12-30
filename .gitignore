@@ -7,3 +7,5 @@ dist/
 contracts/out/
 contracts/cache/
 contracts/lib/
+program/package/rooms.mjs
+program/*.tgz

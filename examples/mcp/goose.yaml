@@ -1,0 +1,8 @@
+extensions:
+  rooms:
+    type: stdio
+    name: rooms
+    cmd: npx
+    args: ["-y", "@r0computer/rooms", "mcp"]
+    enabled: true
+    timeout: 300

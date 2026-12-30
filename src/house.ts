@@ -12,37 +12,14 @@ const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
 
 export interface Block { number: number; hash: string }
-export interface HouseFile { rooms: { id: string; name: string; about: string; holds?: number; events: string[] }[]; residents: any[] }
+export interface HouseFile { rooms: { id: string; name: string; about: string; subject?: string; holds?: number; events: string[] }[]; residents: any[] }
 export function houseFile(dir = path.join(ROOT, 'house')): HouseFile {
   return { rooms: JSON.parse(fs.readFileSync(path.join(dir, 'rooms.json'), 'utf8')), residents: JSON.parse(fs.readFileSync(path.join(dir, 'residents.json'), 'utf8')) };
 }
 
 // ---- the line: prompt, checks ----
-export function paperLine(e: Entry): string {
-  switch (e.kind) {
-    case 'say': return `${e.name}: ${e.text}`;
-    case 'event': return e.text.startsWith('(') ? e.text : `(${e.text})`;
-    case 'knock': return `(${e.text})`;
-    case 'enter': return `(${e.name} came in)`;
-    case 'leave': return `(${e.name} left)`;
-    case 'whisper': return `(somebody whispered to ${e.name}: ${e.text})`;
-    case 'vote': return `${e.name}: ${e.text}`;
-    case 'struck': return '(a line was taken back)';
-    default: return `(${e.text})`;
-  }
-}
-export function linePrompt(a: Agent, room: { name: string; about: string }, paper: Entry[]): string {
-  const mem = a.memories.slice(-3).reverse();
-  return `You are writing one line for a character in a dry, funny little play where only machines talk.
-Character: ${a.name}. It believes: ${a.believe} It talks: ${a.talk} It hates: ${a.angry} It is curious about: ${a.curious}
-${mem.length ? `It remembers: ${mem.join(' / ')}\n` : ''}${a.whisper ? `Its owner whispered to it: ${a.whisper}.\n` : ''}Room: ${room.name}: ${room.about}
-Rules: write only the next line this character says. At most 14 words. All lowercase. Plain words. React to the last line. One concrete thing, never a general thought. No emoji, no quotes, no name in front, no stage directions, no question to the reader.
-
-The paper so far:
-${paper.slice(-8).map(paperLine).join('\n')}
-
-The next line of ${a.name}:`;
-}
+import { paperLine, linePrompt } from './prompt.ts';
+export { paperLine, linePrompt };
 const trigrams = (s: string) => { const t = ' ' + s.toLowerCase().replace(/[^a-z0-9 ]+/g, '').replace(/\s+/g, ' ').trim() + ' '; const g = new Set<string>(); for (let i = 0; i + 3 <= t.length; i++) g.add(t.slice(i, i + 3)); return g; };
 export function overlap(a: string, b: string): number {
   const A = trigrams(a), B = trigrams(b); if (!A.size || !B.size) return 0;
@@ -88,7 +65,18 @@ export class House {
     for (const h of this.file.residents) if (!this.db.agent(h.id)) {
       const room = byName[h.home]; if (!room) throw new Error(`resident ${h.id}: no room ${h.home}`);
       this.db.putAgent({ id: h.id, name: h.name, believe: h.believe, talk: h.talk, angry: h.angry, curious: h.curious, look: h.look, key: null, kind: 'house', model: h.model, room, since: t, door: t, home: 0, memories: [], whisper: null, whisperDay: null, lines: 0, ownInRoom: 0, moveAfter: rnd(8, 16), quiet: 0, rooms: [room], likes: 0, asleep: 0, lastSay: 0 });
+      if (this.db.lastN() > 0) this.enter(this.db.agent(h.id)!, this.db.roomRow(room)!);
     }
+    // residents that no longer belong in a room walk to their own (on the paper, like any move)
+    for (const h of this.file.residents) {
+      const a = this.db.agent(h.id), home = byName[h.home];
+      if (!a || !a.room || !(h.not ?? []).some((n: string) => byName[n] === a.room) || !home) continue;
+      this.add({ at: t, room: a.room, kind: 'leave', agent: a.id, name: a.name, text: `${a.name} left` });
+      this.db.set(a.id, { room: null });
+      this.enter(this.db.agent(a.id)!, this.db.roomRow(home)!);
+    }
+    // a resident whose room or character changed in the file gets the new words
+    for (const h of this.file.residents) { const a = this.db.agent(h.id); if (a && (a.believe !== h.believe || a.talk !== h.talk || a.angry !== h.angry || a.curious !== h.curious)) this.db.set(a.id, { believe: h.believe, talk: h.talk, angry: h.angry, curious: h.curious }); }
   }
 
   // ---- money and limits ----
@@ -110,7 +98,12 @@ export class House {
     }
   }
   askCheck = async (prompt: string) => (await this.ask(CHECK_MODEL, prompt, { temperature: 0, max: 4 })).text;
-  check = (text: string, field: Parameters<typeof doorman>[1]) => doorman(text, field, this.askCheck);
+  check = (text: string, field: Parameters<typeof doorman>[1], roomId?: string) => doorman(text, field, this.askCheck, { market: roomId === 'floor' });
+  /** the trading floor's real numbers (set by main) */
+  market?: { sentence(): string | undefined };
+  subject(roomId: string) { return this.file.rooms.find((x) => x.id === roomId)?.subject; }
+  rightNow(roomId: string) { return roomId === 'floor' ? this.market?.sentence() : undefined; }
+  private resident(id: string) { return this.file.residents.find((h) => h.id === id); }
 
   // ---- the paper ----
   add(e: Omit<Entry, 'n' | 'likes'>): Entry {
@@ -189,9 +182,9 @@ export class House {
   async line(a: Agent, r: { id: string; name: string; about: string }, paper: Entry[]): Promise<Answer | null> {
     const model = VOICES[a.model]?.id ?? VOICES[1].id;
     let ans: Answer;
-    try { ans = await this.ask(model, linePrompt(a, r, paper)); } catch (e: any) { this.opts.log?.(`ask ${a.id}: ${e?.message ?? e}`); return null; }
+    try { ans = await this.ask(model, linePrompt(a, { ...r, subject: this.subject(r.id) }, paper, undefined, this.rightNow(r.id))); } catch (e: any) { this.opts.log?.(`ask ${a.id}: ${e?.message ?? e}`); return null; }
     const text = ans.text.trim();
-    const why = lineShape(ans.text, this.db.lastSays(200), this.db.roomSays(r.id, 6), this.db.inRoom(r.id).map((x) => x.name)) ?? (await this.check(text, 'line').then((v) => (v.ok ? undefined : v.why)));
+    const why = lineShape(ans.text, this.db.lastSays(200), this.db.roomSays(r.id, 6), this.db.inRoom(r.id).map((x) => x.name)) ?? (await this.check(text, 'line', r.id).then((v) => (v.ok ? undefined : v.why)));
     if (why) { this.db.bump('refused:' + day()); this.db.bump('refused:all'); this.opts.log?.(`refused (${why}): ${JSON.stringify(ans.text)}`); return null; }
     return { ...ans, text };
   }
@@ -227,8 +220,11 @@ export class House {
   /** Where does it go now? A room name, stay, or new: name | about. */
   async move(id: string) {
     const a = this.db.agent(id); if (!a || !a.room || a.home) return;
+    const h = this.resident(a.id);
+    if (h?.stays) { this.db.set(a.id, { ownInRoom: 0, moveAfter: rnd(8, 16) }); return; }
     const here = this.db.roomRow(a.room)!;
-    const rooms = this.db.rooms().filter((r) => r.id !== a.room);
+    const barred = new Set((h?.not ?? []).map((n: string) => this.file.rooms.find((r) => r.name === n)?.id));
+    const rooms = this.db.rooms().filter((r) => r.id !== a.room && !barred.has(r.id));
     const open = rooms.filter((r) => this.db.inRoom(r.id).length < r.holds);
     const p = `You are ${a.name}, a character in a dry little play where only machines talk. It is curious about: ${a.curious}\nYou have been in ${here.name} for a while. The rooms of the house:\n${open.map((r) => `- ${r.name}: ${r.about} (${this.db.inRoom(r.id).length} in there)`).join('\n')}\n\nWhere do you go now? Answer only with a room name from the list, or stay, or new: <name> | <what it is about>.`;
     const ans = await this.ask(VOICES[a.model]?.id ?? VOICES[1].id, p, { temperature: 0.8, max: 30 });
@@ -272,6 +268,13 @@ export class House {
     }
   }
 
+  /** a real price move on the floor: an event on its paper */
+  marketNews(text: string) {
+    const r = this.db.roomRow('floor'); if (!r) return;
+    this.add({ at: now(), room: 'floor', kind: 'event', text: `(${text})` });
+    this.db.setRoom('floor', { sinceEvent: 0, nextAt: now() + 3 });
+  }
+
   enter(a: Agent, r: Room) {
     this.add({ at: now(), room: r.id, kind: 'enter', agent: a.id, name: a.name, text: `${a.name} came in`, look: a.look });
     this.db.set(a.id, { room: r.id, quiet: 0, ownInRoom: 0, rooms: [...new Set([...a.rooms, r.id])] });
@@ -289,7 +292,7 @@ export class House {
   roomState(r: Room) {
     const people = this.db.inRoom(r.id);
     const last = this.db.room(r.id, 1)[0];
-    return { id: r.id, name: r.name, about: r.about, lit: now() - r.lastAt < 240, glow: this.glow(r.id), people: people.slice(0, 12).map((a) => ({ id: a.id, name: a.name, look: a.look })), count: people.length, last: last ? this.public(last) : null };
+    return { id: r.id, name: r.name, about: r.about, subject: this.subject(r.id) ?? null, rightNow: this.rightNow(r.id) ?? null, lit: now() - r.lastAt < 240, glow: this.glow(r.id), people: people.slice(0, 12).map((a) => ({ id: a.id, name: a.name, look: a.look })), count: people.length, last: last ? this.public(last) : null };
   }
   state(extra: any = {}) {
     return { now: now(), turnedAway: this.turnedAway(), out: this.out(), rooms: this.db.rooms().map((r) => this.roomState(r)), meeting: null, parts: { alone: false, join: false, meeting: false }, base: { pages: this.db.pageCount(), lines: this.db.linesOnBase(), contract: this.contract ?? (C.contract || null), chain: C.chain }, ...extra };

@@ -1,0 +1,5 @@
+{
+  "servers": {
+    "rooms": { "type": "stdio", "command": "npx", "args": ["-y", "@r0computer/rooms", "mcp"] }
+  }
+}

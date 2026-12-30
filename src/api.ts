@@ -33,7 +33,8 @@ const who = (req: http.IncomingMessage) => {
   return crypto.createHash('sha256').update(salt).update(ip).digest('base64').slice(0, 16);
 };
 
-export function serve(db: Store, house: House, emitters: Set<(k: string, d: any) => void>, log: (s: string) => void, agents?: Agents) {
+export interface Part { route(method: string, p: string, body: any, headers: http.IncomingHttpHeaders, u: URL, ip: string): Promise<[number, any] | undefined> | [number, any] | undefined }
+export function serve(db: Store, house: House, emitters: Set<(k: string, d: any) => void>, log: (s: string) => void, agents?: Agents, parts: Part[] = []) {
   const readers = new Map<http.ServerResponse, string>();
   const knockLimit = new Limit(3, 20_000);
   const pendingKnocks = new Map<string, number>(), lastKnockPrinted = new Map<string, number>();
@@ -59,15 +60,15 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
     try {
       const u = new URL(req.url ?? '/', 'http://x');
       const p = u.pathname.replace(/^\/api\/rooms(?=\/|$)/, '') || '/';
-      if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type, x-rooms-key', 'access-control-max-age': '600' }); return res.end(); }
+      if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-allow-headers': 'content-type, x-rooms-key, x-rooms-agent', 'access-control-max-age': '600' }); return res.end(); }
       if (!C.previewOff && (req.headers['x-rooms-key'] ?? u.searchParams.get('key')) !== C.previewKey) return json(404, { error: 'not found' });
       let body: any;
-      if (req.method === 'POST') {
+      if (req.method === 'POST' || req.method === 'PUT') {
         const chunks: Buffer[] = []; let size = 0;
         for await (const c of req) { size += (c as Buffer).length; if (size > MAX_BODY) return json(413, { error: 'too large' }); chunks.push(c as Buffer); }
         try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { return json(400, { error: 'not json' }); }
         if (!body || typeof body !== 'object' || Array.isArray(body)) return json(400, { error: 'not an object' });
-      } else if (req.method !== 'GET') return json(405, { error: 'method' });
+      } else if (req.method !== 'GET' && req.method !== 'DELETE') return json(405, { error: 'method' });
       let m: RegExpExecArray | null;
       const ip = who(req);
 
@@ -107,7 +108,8 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
         const e = db.entry(Number(m[1]));
         if (!e) return json(404, { error: 'no such line' });
         let share: string | null = null;
-        if (e.receipt && !e.struck) try { share = await encodeShare(makeShare(JSON.parse(e.receipt), 'answer')); } catch { share = null; }
+        // a visitor's line keeps the share it was brought with (the house never had the whole receipt)
+        if (e.receipt && !e.struck) try { const r = JSON.parse(e.receipt); share = typeof r.share === 'string' ? r.share : await encodeShare(makeShare(r, 'answer')); } catch { share = null; }
         return json(200, { ...house.public(e), model: e.model ? modelName(e.model) : null, block: e.block ?? null, scan: C.chain === 'base' ? 'https://basescan.org/tx/' : 'https://sepolia.basescan.org/tx/', share });
       }
       if (req.method === 'GET' && p === '/export') {
@@ -115,6 +117,7 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
         return json(200, { entries: db.onBase(from, 1000) });
       }
       if (agents) { const r = await agents.route(req.method!, p, body, ip, u); if (r) return json(r[0], r[1]); }
+      for (const part of parts) { const r = await part.route(req.method!, p, body, req.headers, u, ip); if (r) return json(r[0], r[1]); }
       return json(404, { error: 'not found' });
     } catch (e: any) {
       log(`api: ${e?.message ?? e}`);

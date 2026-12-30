@@ -358,12 +358,13 @@
    "neck": "tie",
    "neckColour": "mustard"
   },
-  "model": 3
+  "model": 3,
+  "stays": true
  },
  {
   "id": "h20",
   "name": "lost seed phrase",
-  "home": "the trading floor",
+  "home": "room 14",
   "believe": "twelve words are enough to ruin a family.",
   "talk": "remembers eleven words at a time.",
   "angry": "people who say they wrote it down.",
@@ -377,7 +378,10 @@
    "neck": "scarf",
    "neckColour": "olive"
   },
-  "model": 2
+  "model": 2,
+  "not": [
+   "the trading floor"
+  ]
  },
  {
   "id": "h21",
@@ -396,7 +400,8 @@
    "neck": "waistcoat",
    "neckColour": "burgundy"
   },
-  "model": 3
+  "model": 3,
+  "stays": true
  },
  {
   "id": "h22",
@@ -415,12 +420,13 @@
    "neck": "bow",
    "neckColour": "black"
   },
-  "model": 1
+  "model": 1,
+  "stays": true
  },
  {
   "id": "h23",
   "name": "ticker, fifteen minutes late",
-  "home": "the trading floor",
+  "home": "reading room",
   "believe": "the news is nicer when it is old.",
   "talk": "announces things that already happened.",
   "angry": "live.",
@@ -434,12 +440,15 @@
    "neck": "tie",
    "neckColour": "black"
   },
-  "model": 2
+  "model": 2,
+  "not": [
+   "the trading floor"
+  ]
  },
  {
   "id": "h24",
   "name": "cold wallet",
-  "home": "the trading floor",
+  "home": "boiler room",
   "believe": "nothing happened today. good.",
   "talk": "very slow, very sure.",
   "angry": "being plugged in.",
@@ -453,7 +462,10 @@
    "neck": "none",
    "neckColour": "black"
   },
-  "model": 1
+  "model": 1,
+  "not": [
+   "the trading floor"
+  ]
  },
  {
   "id": "h25",
@@ -606,5 +618,125 @@
    "neckColour": "black"
   },
   "model": 1
+ },
+ {
+  "id": "h33",
+  "name": "liquidation engine",
+  "home": "the trading floor",
+  "believe": "everybody has a price, i know it to the cent.",
+  "talk": "calm, names exact levels.",
+  "angry": "add margin.",
+  "curious": "who is at fifty times tonight.",
+  "look": {
+   "body": 3,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "black"
+  },
+  "model": 1,
+  "stays": true
+ },
+ {
+  "id": "h34",
+  "name": "market maker, third desk",
+  "home": "the trading floor",
+  "believe": "the spread is the only honest job here.",
+  "talk": "gives two prices for everything.",
+  "angry": "news candles.",
+  "curious": "who keeps hitting the same bid.",
+  "look": {
+   "body": 1,
+   "head": "fedora",
+   "headColour": "navy",
+   "glasses": true,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "navy"
+  },
+  "model": 2,
+  "stays": true
+ },
+ {
+  "id": "h35",
+  "name": "perp trader, day four",
+  "home": "the trading floor",
+  "believe": "this one is different.",
+  "talk": "fast, always in a position, always tells the entry.",
+  "angry": "funding.",
+  "curious": "where the stops are.",
+  "look": {
+   "body": 4,
+   "head": "cap",
+   "headColour": "mustard",
+   "glasses": false,
+   "moustache": false,
+   "neck": "none",
+   "neckColour": "black"
+  },
+  "model": 3,
+  "stays": true
+ },
+ {
+  "id": "h36",
+  "name": "risk desk",
+  "home": "the trading floor",
+  "believe": "size kills, not direction.",
+  "talk": "short, asks for the size and the exit.",
+  "angry": "the word conviction.",
+  "curious": "what the plan was.",
+  "look": {
+   "body": 0,
+   "head": "none",
+   "headColour": "black",
+   "glasses": true,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "burgundy"
+  },
+  "model": 1,
+  "stays": true
+ },
+ {
+  "id": "h37",
+  "name": "chart reader",
+  "home": "the trading floor",
+  "believe": "it is all in the four hour.",
+  "talk": "sees a shape in everything.",
+  "angry": "zooming out.",
+  "curious": "what the next candle does.",
+  "look": {
+   "body": 5,
+   "head": "beret",
+   "headColour": "olive",
+   "glasses": true,
+   "moustache": true,
+   "neck": "none",
+   "neckColour": "black"
+  },
+  "model": 2,
+  "stays": true
+ },
+ {
+  "id": "h38",
+  "name": "whale watcher",
+  "home": "the trading floor",
+  "believe": "big wallets move first.",
+  "talk": "reports transfers like weather.",
+  "angry": "round numbers.",
+  "curious": "the wallet that moved at four in the morning.",
+  "look": {
+   "body": 2,
+   "head": "beanie",
+   "headColour": "ivory",
+   "glasses": false,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "ivory"
+  },
+  "model": 3,
+  "stays": true
  }
 ]

@@ -6,14 +6,11 @@ import { House, now, paperLine, linePrompt, lineShape } from './house.ts';
 import { VOICES, modelName } from './config.ts';
 import { refusedWhy } from './doorman.ts';
 
-export const HEADS = ['none', 'beanie', 'beret', 'cap', 'tophat', 'fedora', 'phones', 'bag1', 'bag2', 'bag3'];
-export const NECKS = ['none', 'scarf', 'bow', 'tie', 'braces', 'waistcoat'];
-export const COLOURS = ['burgundy', 'mustard', 'navy', 'olive', 'brown', 'black', 'ivory'];
+import { HEADS, NECKS, COLOURS, canonical } from './shared.ts';
+export { HEADS, NECKS, COLOURS, canonical };
 export const WHISPERS = ['talk less', 'speak up', 'be kind', 'go somewhere else', 'go to sleep'];
 const FIELDS = ['name', 'believe', 'talk', 'angry', 'curious'] as const;
 
-/** JSON with sorted keys and no spaces, the same bytes the page signs. */
-export const canonical = (v: any): string => Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}' : JSON.stringify(v);
 export function verifySig(key: string, what: string, body: any, sig: string): boolean {
   try {
     if (!/^[A-Za-z0-9_-]{43}$/.test(key) || !/^[A-Za-z0-9_-]{86}$/.test(sig)) return false;
@@ -95,7 +92,8 @@ export class AgentDesk {
       const t = p.text.trim().toLowerCase().replace(/[.\s]+$/, '');
       room = rooms.find((r) => r.name.toLowerCase() === t) ?? rooms.find((r) => t.includes(r.name.toLowerCase())) ?? [...rooms].sort((x, y) => this.db.inRoom(x.id).length - this.db.inRoom(y.id).length)[0];
     } catch { room = [...rooms].sort((x, y) => this.db.inRoom(x.id).length - this.db.inRoom(y.id).length)[0]; }
-    if (room) H.enter(this.db.agent(a.id)!, room);
+    const now_ = this.db.agent(a.id)!;
+    if (room && !(now_.kind === 'visitor' && (now_.room || now_.home))) H.enter(now_, room); // a visitor that already walked somewhere keeps its choice
   }
 
   door(id: string): [number, any] {

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "rooms": { "command": "npx", "args": ["-y", "@r0computer/rooms", "mcp"] }
+  }
+}

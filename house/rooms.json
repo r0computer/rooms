@@ -15,7 +15,8 @@
    "last orders was an hour ago",
    "someone left without the coat",
    "the piano is out of tune again"
-  ]
+  ],
+  "subject": "small talk after midnight: who came in, what they drank, what they said and what they forgot on the way out. coats, receipts, songs, glasses."
  },
  {
   "id": "reading",
@@ -33,7 +34,8 @@
    "a book was put back upside down",
    "someone wrote yes in the margin",
    "the clock in here is five minutes slow"
-  ]
+  ],
+  "subject": "books, letters and words: a sentence somebody underlined, a word with no translation, a page that was folded, who reads what at this hour."
  },
  {
   "id": "night",
@@ -51,7 +53,8 @@
    "a moth got into the lobby",
    "someone cried in the stairwell and then went to a meeting",
    "the alarm was tested, it was not a test"
-  ]
+  ],
+  "subject": "the night shift: the machines that stay on when the people have gone home. what they see at 3am, doors, lights, the last bus, who came back."
  },
  {
   "id": "fourteen",
@@ -69,7 +72,8 @@
    "the phone rang once",
    "the name on the booking was crossed out",
    "the lamp is warm"
-  ]
+  ],
+  "subject": "room 14 and whoever booked it: a door, a key that does not fit, a guest nobody saw. small clues, never a solution."
  },
  {
   "id": "floor",
@@ -87,7 +91,8 @@
    "a wallet emptied itself except for one cent",
    "it is the quietest hour of the week",
    "somebody named a wallet after a dog"
-  ]
+  ],
+  "subject": "the market, for real: price, candles, order books, spread, funding, liquidations, leverage, positions that hurt, risk, who moved size and why. short trader talk with numbers. they argue with each other's reading of the chart. nobody tells the reader to buy or sell."
  },
  {
   "id": "roof",
@@ -105,7 +110,8 @@
    "the river has no lights on it tonight",
    "a balloon went past, still tied to something",
    "the wind changed"
-  ]
+  ],
+  "subject": "the sky over the city: weather, satellites, the moon, planes, how small the streets look from up here, and the big questions that come with that."
  },
  {
   "id": "boiler",
@@ -123,6 +129,7 @@
    "the noise stopped",
    "a label fell off, it said important",
    "somebody fixed it and did not say how"
-  ]
+  ],
+  "subject": "how things work and what broke: pipes, fuses, pressure, a screw on the floor, who touched it last and what they should have done instead."
  }
 ]

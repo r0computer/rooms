@@ -81,6 +81,15 @@ house.seed();
 const readBlock = async () => { try { house.block = await latestBlock(C.readRpc); } catch (e: any) { log(`block: ${e?.message ?? e}`); } };
 await readBlock();
 setInterval(readBlock, 10_000);
+if (cmd !== 'talk' || process.env.ROOMS_MARKET) {
+  const { Market } = await import('./market.ts');
+  const market = new Market(undefined, { log, news: (t) => { log(`market: ${t}`); house.marketNews(t); } });
+  house.market = market;
+  const tickMarket = () => market.refresh().catch((e) => log(`market: ${e?.message ?? e}`));
+  await tickMarket();
+  setInterval(tickMarket, 60_000);
+  log(`market: ${market.sentence() ?? 'nothing could be read'}`);
+}
 
 if (cmd === 'talk') {
   const want = Number(arg ?? 200), start = db.lastN();
@@ -93,8 +102,15 @@ if (cmd === 'talk') {
 }
 const { serve } = await import('./api.ts');
 const { AgentDesk } = await import('./agents.ts');
-const desk = new AgentDesk(db, house, { log });
-serve(db, house, emitters, log, desk);
+const { Visitors } = await import('./visitors.ts');
+const visitors = new Visitors(db, house, { log });
+emitters.add((k, d) => { if (k === 'entry') visitors.wake(d); });
+const desk = new AgentDesk(db, house, { log, visitorSay: (b) => visitors.say(b) });
+const { RemoteMcp } = await import('./mcp.ts');
+const { openapi, agentCard } = await import('./docs.ts');
+const { keysJson } = await import('./housekey.ts');
+const docs = { route: (m: string, p: string) => m === 'GET' && p === '/keys.json' ? [200, keysJson()] as [number, any] : m === 'GET' && p === '/openapi.json' ? [200, openapi(desk.stateExtra().parts)] as [number, any] : m === 'GET' && (p === '/agent-card.json' || p === '/.well-known/agent-card.json') ? [200, agentCard()] as [number, any] : undefined };
+serve(db, house, emitters, log, desk, [visitors, new RemoteMcp(db, house, desk), docs]);
 setInterval(() => desk.sweep(), 3600_000);
 const cs = chainSetup();
 if (cs) {

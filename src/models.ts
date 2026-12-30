@@ -5,7 +5,7 @@ import path from 'node:path';
 import { C, DATA } from './config.ts';
 
 export interface Answer { text: string; model: string; receipt: any; usd: number; ms: number }
-export interface Asker { ask(model: string, prompt: string, o?: { temperature?: number; max?: number }): Promise<Answer> }
+export interface Asker { ask(model: string, prompt: string, o?: { temperature?: number; max?: number }): Promise<Answer>; credits?(model: string, bytes: number): Promise<string[]> }
 
 /** USD per token, read from the provider's public list (refreshed hourly); a model without a price is not used. */
 const prices = new Map<string, { in: number; out: number }>();
@@ -38,6 +38,7 @@ export async function r0Asker(): Promise<Asker> {
   const sealed = new Sealed(C.api, take);
   await refreshPrices();
   return {
+    credits: (model, bytes) => sealed.credits(model, bytes),
     async ask(model, prompt, o = {}) {
       await refreshPrices().catch(() => prices);
       if (!prices.has(model)) throw new Error(`no published price for ${model}`);
