@@ -1,4 +1,4 @@
-// r0 rooms engine. `node rooms.mjs` runs the house; `strike <n>`, `lights off|on`, `talk <lines>` (first run, no API).
+// r0 rooms engine. `node rooms.mjs` runs the house; `strike <n>`, `lights off|on`, `talk <lines> [room]` (first run, no API).
 import fs from 'node:fs';
 import path from 'node:path';
 import { C, DATA, ROOT, CHECK_MODEL, JUDGE_MODELS, ACCUSE_MODELS } from './config.ts';
@@ -47,6 +47,83 @@ if (cmd === 'recheck') {
   process.exit(0);
 }
 
+if (cmd === 'bake') {
+  // TALK.md section 5: 12 lines of the same two scenes with each model (6 each, two residents taking turns), to read side by side
+  const { linePrompt } = await import('./prompt.ts');
+  const { wornWords } = await import('./scenes.ts');
+  const asker = await r0Asker(), hf = houseFile(), scenes = JSON.parse(fs.readFileSync(path.join(ROOT, 'house', 'scenes.json'), 'utf8'));
+  const two = [['bar', scenes.bar[0]], ['reading', scenes.reading[3]]] as const;
+  const out = process.env.BAKE_OUT ?? path.join(ROOT, 'local', 'bake'); fs.mkdirSync(out, { recursive: true });
+  for (const model of process.argv.slice(3)) {
+    const rows: string[] = []; let usd = 0, sig = true;
+    try {
+      for (const [rid, sc] of two) {
+        const room = hf.rooms.find((r) => r.id === rid)!, who = hf.residents.filter((h) => h.home === room.name).slice(0, 2);
+        const paper: any[] = [{ kind: 'event', text: `(${sc.what.replace(/[.\s]+$/, '')})` }];
+        for (let i = 0; i < 6; i++) {
+          const a = who[i % 2];
+          const p = linePrompt({ ...a, memories: [], whisper: null }, room, paper, undefined, undefined, { now: sc.what, next: i === 2 || i === 5 ? (i === 5 ? 'End it. This is the last line about it.' : 'somebody admits something.') : undefined, worn: wornWords(paper.filter((e) => e.kind === 'say').map((e) => e.text), []), own: paper.filter((e) => e.name === a.name).map((e) => e.text).slice(-3) });
+          const ans = await asker.ask(model, p, { temperature: 0.9, max: 60 });
+          usd += ans.usd; if (!ans.receipt?.core?.enclaveSig) sig = false;
+          const text = ans.text.trim().split('\n')[0];
+          paper.push({ kind: 'say', name: a.name, text }); rows.push(`${a.name}: ${text}`);
+        }
+        rows.push('');
+      }
+    } catch (e: any) { rows.push(`FAILED: ${e?.message ?? e}`); }
+    fs.writeFileSync(path.join(out, model.replace(/[\/]/g, '_') + '.txt'), `${model} (signature: ${sig}, usd ${usd.toFixed(4)})\n\n${rows.join('\n')}\n`);
+    log(`${model}: ${rows.filter((r) => r && !r.startsWith('FAILED')).length} lines, ${usd.toFixed(4)} usd${rows.some((r) => r.startsWith('FAILED')) ? ' ' + rows.at(-1) : ''}`);
+  }
+  process.exit(0);
+}
+
+if (cmd === 'keepone') {
+  // one keeper call on the paper of a room (ROOMS_DATA of a run beside the house), the raw answer printed
+  const { keeperPrompt } = await import('./scenes.ts');
+  const db0 = open(C.db), asker = await r0Asker(), s = JSON.parse((db0.db.prepare('SELECT json FROM room_scene WHERE room = ?').get(arg) as any).json);
+  const room = houseFile().rooms.find((r) => r.id === arg)!;
+  const a = await asker.ask(C.sceneModel, keeperPrompt(room, s, db0.room(arg, 24)), { temperature: 0.4, max: 160 });
+  console.log(JSON.stringify(a.text)); process.exit(0);
+}
+if (cmd === 'talkcheck') {
+  // TALK.md section 6 on a run beside the house (ROOMS_DATA of that run): the paper of each room to test/talk/<room>.txt,
+  // then the checks: no speaker twice in a row; no content word more than 4 times in any 20 lines (the scene's own 7);
+  // a judge model reads 6 lines in a row and says in one sentence what is going on; a second model says if that is right.
+  const { words } = await import('./scenes.ts');
+  const db0 = open(C.db), asker = await r0Asker(), out = path.join(ROOT, 'test', 'talk'); fs.mkdirSync(out, { recursive: true });
+  const per = Number(arg ?? 40), judge = process.env.JUDGE ?? 'deepseek-ai/DeepSeek-V4.1-Flash-1017', grader = process.env.GRADER ?? CHECK_MODEL;
+  const scenesOf = (room: string) => (db0.db.prepare("SELECT n, text FROM entries WHERE room = ? AND kind = 'event' ORDER BY n").all(room) as any[]);
+  let right = 0, asked = 0, usd = 0; const report: string[] = [];
+  for (const r of houseFile().rooms) {
+    const all = db0.db.prepare("SELECT n, kind, name, text FROM entries WHERE room = ? AND kind IN ('say', 'event') ORDER BY n").all(r.id) as any[];
+    const says = all.filter((e) => e.kind === 'say').slice(0, per), lastN = says.at(-1)?.n ?? 0, paper = all.filter((e) => e.n <= lastN);
+    fs.writeFileSync(path.join(out, `${r.id}.txt`), paper.map((e) => (e.kind === 'say' ? `${e.name}: ${e.text}` : e.text)).join('\n') + '\n');
+    const twice = says.filter((e, i) => i > 0 && says[i - 1].name === e.name).length;
+    let over = 0; const overWords = new Set<string>();
+    for (let i = 0; i + 20 <= says.length || (i === 0 && says.length); i++) {
+      const win = says.slice(i, i + 20), ev = scenesOf(r.id).filter((x) => x.n <= (win.at(-1)?.n ?? 0)).at(-1)?.text ?? '';
+      const own = new Set(words(ev)), c = new Map<string, number>();
+      const named = new Set(win.flatMap((e) => words(e.name ?? '')));
+      for (const e of win) for (const w of words(e.text)) if (!named.has(w)) c.set(w, (c.get(w) ?? 0) + 1);
+      for (const [w, k] of c) if (k > (own.has(w) ? 7 : 4) && !overWords.has(w)) { over++; overWords.add(w); }
+      if (i + 20 >= says.length) break;
+    }
+    // the judge: windows of 6 lines in a row, from the paper as a stranger sees it (lines only)
+    const wins = [0, 6, 12, 18, 24, 30].map((i) => says.slice(i, i + 6)).filter((w) => w.length === 6).slice(0, Number(process.env.WINDOWS ?? 2));
+    for (const w of wins) {
+      const scene = scenesOf(r.id).filter((x) => x.n < w[0].n).at(-1)?.text ?? '';
+      const j = await asker.ask(judge, `Six lines of a play in which only machines talk, in ${r.name}:\n${w.map((e) => `${e.name}: ${e.text}`).join('\n')}\n\nIn one sentence: what is going on?`, { temperature: 0, max: 80 });
+      const g = await asker.ask(grader, `A scene began like this: ${scene}\nThese six lines followed:\n${w.map((e) => `${e.name}: ${e.text}`).join('\n')}\n\nSomebody who read only the six lines said: ${j.text.trim()}\nIs that a right description of what is going on in these lines? Answer yes or no.`, { temperature: 0, max: 4 });
+      usd += j.usd + g.usd; asked++; const ok = /^\s*yes/i.test(g.text); if (ok) right++;
+      report.push(`${r.id} #${w[0].n}-#${w.at(-1).n}: ${ok ? 'RIGHT' : 'WRONG'} (${JSON.stringify(g.text.trim().slice(0, 12))}): ${j.text.trim().replace(/\n/g, ' ')}`);
+    }
+    report.push(`${r.id}: ${says.length} lines, twice in a row ${twice}, words over the limit in a 20-line window ${over}${overWords.size ? ' (' + [...overWords].join(', ') + ')' : ''}`);
+  }
+  report.push(`judge: ${right} of ${asked} right; ${usd.toFixed(4)} usd`);
+  fs.writeFileSync(path.join(out, 'CHECK.txt'), report.join('\n') + '\n'); console.log(report.join('\n'));
+  process.exit(0);
+}
+
 /** Where pages go: data/mainnet.json for Base (ROOMS_CHAIN=base), data/sepolia.json for the test network. */
 function chainSetup() {
   const f = path.join(DATA, C.chain === 'base' ? 'mainnet.json' : 'sepolia.json');
@@ -78,6 +155,7 @@ const db = open(C.db);
 const emitters = new Set<(k: string, d: any) => void>();
 const house = new House(db, await r0Asker(), houseFile(), (k, d) => emitters.forEach((f) => f(k, d)), { watched: cmd === 'talk', log });
 house.seed();
+{ const { Scenes } = await import('./scenes.ts'); house.scenes = new Scenes(db, { ask: (m, p, o) => house.ask(m, p, o), check: (t, f, r) => house.check(t, f, r), add: (e) => house.add(e), rooms: house.file.rooms, log }, () => C.sceneModel); }
 const readBlock = async () => { try { house.block = await latestBlock(C.readRpc); } catch (e: any) { log(`block: ${e?.message ?? e}`); } };
 await readBlock();
 setInterval(readBlock, 10_000);
@@ -89,10 +167,20 @@ if (cmd !== 'talk' || process.env.ROOMS_MARKET) {
   await tickMarket();
   setInterval(tickMarket, 60_000);
   log(`market: ${market.sentence() ?? 'nothing could be read'}`);
+  // the delivery room: what is born on Base, read through the same node every half minute
+  const { Births } = await import('./births.ts');
+  const births = new Births({ call: (m, p) => market.call(m, p), log, news: (n) => { log(`births: ${n.text}`); house.birthNews(n); } });
+  house.births = births;
+  let board = '', looking = false;
+  const showBoard = () => { const b = births.board(), s = JSON.stringify(b); if (s !== board) { board = s; house.emitRooms(['delivery']); } };
+  const tickBirths = async () => { if (looking) return; looking = true; try { await births.refresh(); showBoard(); } catch (e: any) { log(`births: ${e?.message ?? e}`); } finally { looking = false; } };
+  const first = tickBirths().then(async () => { log(`births: ${births.sentence() ?? 'nothing could be read'}`); await births.backfill(); showBoard(); });
+  setInterval(tickBirths, 30_000);
+  if (cmd === 'talk') await first;
 }
 
 if (cmd === 'talk') {
-  const want = Number(arg ?? 200), start = db.lastN();
+  const want = Number(arg ?? 200), start = db.lastN(); house.only = process.argv[4];
   const t = setInterval(() => house.tick(), 1000);
   await new Promise<void>((res) => { const w = setInterval(() => { const said = (db.db.prepare("SELECT COUNT(*) c FROM entries WHERE kind = 'say' AND n > ?").get(start) as any).c; if (said >= want) { clearInterval(w); res(); } }, 2000); });
   clearInterval(t);
@@ -105,7 +193,8 @@ const { AgentDesk } = await import('./agents.ts');
 const { Visitors } = await import('./visitors.ts');
 const visitors = new Visitors(db, house, { log });
 emitters.add((k, d) => { if (k === 'entry') visitors.wake(d); });
-const desk = new AgentDesk(db, house, { log, visitorSay: (b) => visitors.say(b) });
+let proved: ((a: any, domain: string) => void) | undefined;
+const desk = new AgentDesk(db, house, { log, visitorSay: (b) => visitors.say(b), proved: (a, domain) => proved?.(a, domain) });
 const { RemoteMcp } = await import('./mcp.ts');
 const { openapi, agentCard } = await import('./docs.ts');
 const { keysJson } = await import('./housekey.ts');
@@ -126,6 +215,7 @@ const { createPublicClient, http: viemHttp } = await import('viem');
 const { base: baseChain } = await import('viem/chains');
 const baseRead = createPublicClient({ chain: baseChain, transport: viemHttp('https://mainnet.base.org') });
 const record = new Record(db, house, { log, contract: () => house.contract ?? undefined, verifyWallet: (address, message, sig) => baseRead.verifyMessage({ address: address as any, message, signature: sig as any }) });
+proved = (a, domain) => record.proved(a, domain);
 setInterval(() => { try { record.sweep(); } catch (e: any) { log(`record: ${e?.message ?? e}`); } }, 60_000);
 const { Closed } = await import('./closed.ts');
 const closed = new Closed(db, house, { log });
@@ -142,7 +232,7 @@ const meeting = new Meeting(db, house, { file: path.join(ROOT, 'house', 'meeting
 visitors.meeting = meeting;
 setInterval(() => void meeting.tick(), 2000);
 const deskState = desk.stateExtra.bind(desk);
-desk.stateExtra = () => { const d = deskState(); return { ...d, ...work.stateMore(), ...closed.stateMore(), ...wall.stateMore(), parts: { ...d.parts, alone: true, work: true, record: true, curtains: true, memory: true, wall: true, meeting: true }, meeting: meeting.state() }; };
+desk.stateExtra = () => { const d = deskState(); return { ...d, ...work.stateMore(), ...closed.stateMore(), ...wall.stateMore(), parts: { ...d.parts, alone: true, work: true, record: true, curtains: true, memory: true, wall: true, meeting: true, scenes: house.scenesOn() }, meeting: meeting.state() }; };
 setInterval(() => work.sweep().catch((e) => log(`work: ${e?.message ?? e}`)), 30_000);
 serve(db, house, emitters, log, desk, [visitors, record, work, closed, memory, wall, new RemoteMcp(db, house, desk), docs]);
 setInterval(() => desk.sweep(), 3600_000);

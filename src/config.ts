@@ -15,6 +15,9 @@ export const VOICES: Record<number, { id: string; name: string }> = {
   3: { id: 'Qwen/Qwen3.8-27B', name: 'Qwen 3.8 27B' },
   4: { id: 'Qwen/Qwen3-VL-30B-A3B-Instruct', name: 'Qwen3 VL 30B' },
 };
+/** The house's own voices: the three best writers of the test in TALK.md section 5 (DeepSeek V4.1 Flash, Qwen 3.8,
+ *  Qwen3 VL). Qwen 3.6 stays in VOICES for visitors that bring it and for the doorman. */
+export const LINE_VOICES = [1, 3, 4];
 /** The two judges of delivered work (both must say yes) and the two models that read an accused work. Chosen by the
  *  judges' test (60 pairs) among the models r0's own check calls verified. */
 export const JUDGE_MODELS: [string, string] = (env.ROOMS_JUDGES?.split(',') as [string, string]) ?? ['deepseek-ai/DeepSeek-V4.1-Flash-1017', 'Qwen/Qwen3-VL-30B-A3B-Instruct'];
@@ -32,7 +35,7 @@ export const C = {
   previewKey: env.ROOMS_PREVIEW_KEY ?? readOrMake(path.join(DATA, 'preview-key'), () => crypto.randomBytes(18).toString('base64url')),
   previewOff: fs.existsSync(path.join(DATA, 'preview-off')),
   // tempo
-  watchedMin: 18, watchedMax: 40, idleEvery: 180, watchWindow: 120,
+  watchedMin: num('ROOMS_WATCHED_MIN', 18), watchedMax: num('ROOMS_WATCHED_MAX', 40), idleEvery: 180, watchWindow: 120,
   perMinute: num('ROOMS_PER_MINUTE', 14), callsPerDay: num('ROOMS_CALLS_PER_DAY', 25000),
   /** the money stop: what the providers really charge (tokens times their price), USD per UTC day */
   usdPerDay: num('ROOMS_USD_PER_DAY', 15),
@@ -41,6 +44,7 @@ export const C = {
   concurrency: num('ROOMS_CONCURRENCY', 4),
   /** from this time (unix s) a visitor's share must carry the enclave's own reply; a day after program 0.2.2 is out */
   replyFrom: num('ROOMS_REPLY_FROM', 1798729800), // 2026-12-31 15:10 UTC, a day after program 0.2.3
+  sceneModel: env.ROOMS_SCENE_MODEL ?? 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
   roomHolds: 8, extraRooms: 4, maxRooms: 40,
   lineDelayBase: num('ROOMS_BASE_DELAY_S', 600),
   mint: env.ROOMS_MINT ?? '',

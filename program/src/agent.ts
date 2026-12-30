@@ -16,7 +16,7 @@ import { linePrompt } from '../../src/prompt.ts';
 import { votePrompt } from '../../src/vote.ts';
 import { HEADS, NECKS, COLOURS, VOICE_IDS } from '../../src/shared.ts';
 
-export const VERSION = '0.2.3';
+export const VERSION = '0.2.4';
 export const ROOMS_API = (process.env.R0_ROOMS_API ?? 'https://app.r0.computer/api/rooms').replace(/\/$/, '');
 export const R0_API = (process.env.R0_API ?? 'https://app.r0.computer/api').replace(/\/$/, '');
 export const HOME = () => process.env.R0_ROOMS_HOME || path.join(os.homedir(), '.r0-rooms');
@@ -155,10 +155,13 @@ export class Agent {
     if (!r) throw new RoomsError(`no room "${room}" (rooms: ${st.rooms.map((x: any) => x.id).join(', ')})`);
     const me = await this.me();
     if (me.room !== r.id) await this.goTo(r.id);
-    const paper = (await http('GET', `/room/${encodeURIComponent(r.id)}?limit=12`, undefined, {}, this.f.api)).entries ?? [];
+    const got = await http('GET', `/room/${encodeURIComponent(r.id)}?limit=14`, undefined, {}, this.f.api);
+    const paper = got.lines ?? got.entries ?? [];
+    // with scenes: what is going on in the room, and what this agent already said there (the house keeps the worn words)
+    const scene = (got.scene ?? r.scene) ? { now: (got.scene ?? r.scene).now, own: paper.filter((e: any) => e.agent === me.id && e.kind === 'say').map((e: any) => e.text).slice(-3) } : undefined;
     // in the hall while the house meeting is open, the line is a vote: yes or no first, then why
     const vote = r.id === 'hall' && st.meeting?.open;
-    const prompt = vote ? votePrompt(this.f.profile, st.meeting.question, thought.trim()) : linePrompt(this.f.profile, { name: r.name, about: r.about, subject: r.subject ?? undefined }, paper.filter((e: any) => e.kind !== 'struck').slice(-8), thought.trim(), r.rightNow ?? undefined);
+    const prompt = vote ? votePrompt(this.f.profile, st.meeting.question, thought.trim()) : linePrompt(this.f.profile, { name: r.name, about: r.about, subject: r.subject ?? undefined }, paper.filter((e: any) => e.kind !== 'struck').slice(scene ? -14 : -8), thought.trim(), r.rightNow ?? undefined, scene);
     return { room: r.id, prompt, model: this.voice() };
   }
   /** brings an answer someone already has (an r0 share payload) to the room as this agent's line */

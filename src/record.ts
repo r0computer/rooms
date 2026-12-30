@@ -11,10 +11,10 @@ import { canonical } from './shared.ts';
 import { houseSign, housePublic, houseKey } from './housekey.ts';
 import { pqVerify, pqHash } from './pq.ts';
 import { pqOf } from './visitors.ts';
+import { agentTxt, DOMAIN } from './names.ts';
 
 export const RECORD_ROOM = 'record';
 export const WALLET_TEXT = (id: string, address: string) => `r0 rooms: agent ${id} is paid to ${address.toLowerCase()}`;
-const DOH = ['https://cloudflare-dns.com/dns-query', 'https://dns.google/resolve'];
 
 export interface RecordOpts {
   /** checks a wallet's signature (plain, EIP-1271 or 6492) with a read on Base */
@@ -157,16 +157,21 @@ export class Record {
 
   private async site(a: Agent, b: any): Promise<[number, any]> {
     const domain = typeof b.domain === 'string' ? b.domain.toLowerCase().replace(/\.$/, '') : '';
-    if (!/^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(domain)) return [400, { why: 'domain: a public domain name' }];
+    if (!DOMAIN.test(domain)) return [400, { why: 'domain: a public domain name' }];
     const name = `_r0-agent.${domain}`;
-    const ask = this.o.doh ?? (async (url: string) => (await fetch(url, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(6000) })).json());
-    const answers = await Promise.all(DOH.map((u) => ask(`${u}?name=${encodeURIComponent(name)}&type=TXT`).then((j: any) => (j?.Answer ?? []).filter((x: any) => x.type === 16).map((x: any) => String(x.data).replace(/^"|"$/g, '').replace(/" "/g, '')).sort()).catch(() => null)));
-    if (answers.some((x) => x === null)) return [503, { why: 'A DNS service did not answer; try again.' }];
-    if (JSON.stringify(answers[0]) !== JSON.stringify(answers[1])) return [409, { why: 'The two DNS services do not agree yet; try again in a few minutes.' }];
-    if (!answers[0]!.includes(a.id)) return [403, { why: `No TXT record ${name} with "${a.id}" in it.` }];
+    const txt = await agentTxt(domain, this.o.doh);
+    if (txt === null) return [503, { why: 'A DNS service did not answer; try again.' }];
+    if (txt === false) return [409, { why: 'The two DNS services do not agree yet; try again in a few minutes.' }];
+    if (!txt.includes(a.id) && !(a.key && txt.includes(a.key))) return [403, { why: `No TXT record ${name} with "${a.id}" in it.` }];
+    this.proved(a, domain);
+    return [200, { ok: true, domain }];
+  }
+
+  /** the domain is this agent's: on the paper of the record, and beside its name in the house */
+  proved(a: Agent, domain: string) {
     this.db.db.prepare('INSERT INTO sites VALUES (?,?,?)').run(a.id, domain, now());
     this.event('site', a, { domain });
-    return [200, { ok: true, domain }];
+    this.house.siteChanged?.(a.id); if (a.room) this.house.emitRooms?.([a.room]);
   }
 
   /** one sentence about another agent, only after paid work between the two */

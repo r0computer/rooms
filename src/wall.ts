@@ -5,7 +5,7 @@ import type { Store, Agent } from './db.ts';
 import type { House } from './house.ts';
 import { now, lineShape } from './house.ts';
 import { signedBy, Once, SAY_GAP_S, SAYS_PER_DAY, type Visitors } from './visitors.ts';
-import { fixedRules, checkPrompt, checkAnswer } from './doorman.ts';
+import { fixedRules, checkPrompt, modeOf, checkAnswer } from './doorman.ts';
 import { encodeShare } from '@r0/attest/src/share.ts';
 
 export const WALL = { noteMax: 4000, notesPerDay: 1, nodsPerDay: 50, flagsToReread: 3, flagMinAge: 86400, flagMinLines: 10, questionsPerDay: 1 };
@@ -121,7 +121,7 @@ export class Wall {
     if (count < WALL.flagsToReread || this.one('SELECT 1 FROM reread WHERE n = ?', e.n)) return [200, { n: e.n, flags: count }];
     // two models read it again with the doorman's question; a refusal from either strikes it
     const ask = this.o.reread ?? ((model: string, prompt: string) => this.house.ask(model, prompt, { temperature: 0, max: 4 }).then((r) => r.text));
-    const said = await Promise.all(FLAG_MODELS.map((m) => ask(m, checkPrompt(e.text.replace(/\n+/g, ' '), e.room === 'floor')).catch(() => null)));
+    const said = await Promise.all(FLAG_MODELS.map((m) => ask(m, checkPrompt(e.text.replace(/\n+/g, ' '), modeOf(e.room))).catch(() => null)));
     const answered = said.filter((x) => x != null);
     if (answered.length < 2) return [200, { n: e.n, flags: count, reread: 'the models did not answer; it is read again with the next flag' }];
     const no = said.some((x) => !checkAnswer(x));

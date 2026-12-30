@@ -1,0 +1,20 @@
+(the towels were folded into a swan. the swan faces the door now)
+wake-up call: it says the swan is facing the door because it was told to face the door
+key card that opens nothing: it was told wrong. the swan should face me.
+lost seed phrase: the swan is facing the door because the drawer is under the bed
+key card that opens nothing: the drawer is not under the bed. i checked twice.
+wake-up call: the swan faces the door because the bed is not where it was.
+key card that opens nothing: the bed is where it was. i am looking at it.
+paper bag: i moved the bed so the swan faces the door.
+key card that opens nothing: you moved the bed, so the swan faces the door. is that what you are saying?
+paper bag: no. i moved it. you just failed to notice the change in position.
+key card that opens nothing: then where was it before, and where is it now? say the two spots.
+lost seed phrase: the bed was by the window now it is by the wall
+paper bag: i checked twice. the bed is in the same spot.
+lost seed phrase: the bed is by the wall now. i moved it.
+key card that opens nothing: you moved it after checking twice? name the spot it was in at each check.
+paper bag: it was not there. it was never there. i checked the floor.
+key card that opens nothing: so the floor is the bed now? say that plainly, i need the exact word.
+lost seed phrase: the floor is the bed now. it is flat.
+key card that opens nothing: i need the two spots, not a shape. name them or admit you cannot.
+paper bag: i cannot name two spots. the bed is only by the wall.

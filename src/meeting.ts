@@ -76,7 +76,7 @@ export class Meeting {
     if (!this.db.roomRow(HALL)) this.db.putRoom({ id: HALL, name: 'the hall', about: 'the house meeting. one question, everybody votes.', fixed: 1, holds: 99, created: t, lastAt: t, sinceEvent: 0, eventAt: 1e9, closed: 0, emptySince: 0, says: 0, nextAt: 1e12 });
     else this.db.setRoom(HALL, { closed: 0, lastAt: t, nextAt: 1e12, eventAt: 1e9 });
     const hash = this.house.block?.hash ?? String(m.at);
-    const awake = (this.db.db.prepare("SELECT id FROM agents WHERE home = 0 AND asleep = 0 AND key IS NOT NULL AND kind IN ('house', 'guest', 'visitor') AND id != 'doorman'").all() as any[]).map((r) => r.id as string);
+    const awake = (this.db.db.prepare("SELECT id FROM agents WHERE home = 0 AND asleep = 0 AND (kind = 'house' OR key IS NOT NULL) AND kind IN ('house', 'guest', 'visitor') AND id != 'doorman'").all() as any[]).map((r) => r.id as string);
     const order = (ids: string[]) => ids.map((id) => [crypto.createHash('sha256').update(hash + m.at + id).digest('hex'), id]).sort((a, b) => a[0].localeCompare(b[0])).map((x) => x[1]);
     const voters = order(awake.filter((id) => this.db.agent(id)?.kind !== 'visitor'));
     this.run('UPDATE meetings SET opened = ?, queue = ? WHERE at = ?', t, JSON.stringify(voters), m.at);

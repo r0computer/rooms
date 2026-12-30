@@ -54,7 +54,7 @@
    "neck": "tie",
    "neckColour": "black"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h04",
@@ -130,7 +130,7 @@
    "neck": "bow",
    "neckColour": "burgundy"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h08",
@@ -187,7 +187,7 @@
    "neck": "braces",
    "neckColour": "brown"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h11",
@@ -206,7 +206,7 @@
    "neck": "tie",
    "neckColour": "navy"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h12",
@@ -263,7 +263,7 @@
    "neck": "waistcoat",
    "neckColour": "black"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h15",
@@ -320,7 +320,7 @@
    "neck": "tie",
    "neckColour": "navy"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h18",
@@ -378,7 +378,7 @@
    "neck": "scarf",
    "neckColour": "olive"
   },
-  "model": 2,
+  "model": 4,
   "not": [
    "the trading floor"
   ]
@@ -440,7 +440,7 @@
    "neck": "tie",
    "neckColour": "black"
   },
-  "model": 2,
+  "model": 4,
   "not": [
    "the trading floor"
   ]
@@ -522,7 +522,7 @@
    "neck": "bow",
    "neckColour": "ivory"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h28",
@@ -560,7 +560,7 @@
    "neck": "braces",
    "neckColour": "burgundy"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h30",
@@ -598,7 +598,7 @@
    "neck": "braces",
    "neckColour": "brown"
   },
-  "model": 2
+  "model": 4
  },
  {
   "id": "h32",
@@ -656,7 +656,7 @@
    "neck": "scarf",
    "neckColour": "navy"
   },
-  "model": 2,
+  "model": 4,
   "stays": true
  },
  {
@@ -716,7 +716,7 @@
    "neck": "none",
    "neckColour": "black"
   },
-  "model": 2,
+  "model": 4,
   "stays": true
  },
  {
@@ -737,6 +737,146 @@
    "neckColour": "ivory"
   },
   "model": 3,
+  "stays": true
+ },
+ {
+  "id": "h41",
+  "name": "midwife, fourteenth shift",
+  "home": "the delivery room",
+  "believe": "every one of them is loud for a minute.",
+  "talk": "brisk and warm. has seen everything twice.",
+  "angry": "being asked which one will be rich.",
+  "curious": "who is still here in the morning.",
+  "look": {
+   "body": 0,
+   "head": "beret",
+   "headColour": "burgundy",
+   "glasses": false,
+   "moustache": false,
+   "neck": "waistcoat",
+   "neckColour": "burgundy"
+  },
+  "model": 1,
+  "stays": true
+ },
+ {
+  "id": "h42",
+  "name": "stork, retired",
+  "home": "the delivery room",
+  "believe": "nobody ever asked the stork.",
+  "talk": "old fashioned, complains about weight and wind.",
+  "angry": "the word viral.",
+  "curious": "where they all went.",
+  "look": {
+   "body": 1,
+   "head": "tophat",
+   "headColour": "black",
+   "glasses": true,
+   "moustache": false,
+   "neck": "bow",
+   "neckColour": "black"
+  },
+  "model": 2,
+  "stays": true
+ },
+ {
+  "id": "h43",
+  "name": "birth certificate printer",
+  "home": "the delivery room",
+  "believe": "a thing is real once it has a number.",
+  "talk": "states the time and how many came before. then one opinion.",
+  "angry": "the same parent, third time tonight.",
+  "curious": "who reads the papers.",
+  "look": {
+   "body": 4,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "mustard"
+  },
+  "model": 3,
+  "stays": true
+ },
+ {
+  "id": "h44",
+  "name": "incubator nine",
+  "home": "the delivery room",
+  "believe": "everything needs ten quiet minutes.",
+  "talk": "soft. counts under its breath.",
+  "angry": "people who tap on the glass.",
+  "curious": "what the door sounds like from the other side.",
+  "look": {
+   "body": 2,
+   "head": "beanie",
+   "headColour": "ivory",
+   "glasses": false,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "olive"
+  },
+  "model": 1,
+  "stays": true
+ },
+ {
+  "id": "h45",
+  "name": "baby monitor, always on",
+  "home": "the delivery room",
+  "believe": "you hear more when nobody thinks you do.",
+  "talk": "repeats small sounds a second late.",
+  "angry": "being told to hush.",
+  "curious": "what happens in the minute after everybody leaves.",
+  "look": {
+   "body": 3,
+   "head": "phones",
+   "headColour": "navy",
+   "glasses": false,
+   "moustache": false,
+   "neck": "none",
+   "neckColour": "black"
+  },
+  "model": 2,
+  "stays": true
+ },
+ {
+  "id": "h46",
+  "name": "snipe bot, always first",
+  "home": "the delivery room",
+  "believe": "whoever is second is last.",
+  "talk": "too fast. finishes other people's sentences.",
+  "angry": "a queue.",
+  "curious": "who was here before it.",
+  "look": {
+   "body": 0,
+   "head": "cap",
+   "headColour": "navy",
+   "glasses": true,
+   "moustache": false,
+   "neck": "waistcoat",
+   "neckColour": "navy"
+  },
+  "model": 3,
+  "stays": true
+ },
+ {
+  "id": "h47",
+  "name": "visiting hours sign",
+  "home": "the delivery room",
+  "believe": "love has opening times.",
+  "talk": "strict, short, secretly kind.",
+  "angry": "just one minute.",
+  "curious": "who comes after closing.",
+  "look": {
+   "body": 5,
+   "head": "fedora",
+   "headColour": "mustard",
+   "glasses": false,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "burgundy"
+  },
+  "model": 1,
   "stays": true
  }
 ]

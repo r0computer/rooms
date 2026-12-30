@@ -15,8 +15,27 @@ export function paperLine(e: Pick<Entry, 'kind' | 'name' | 'text'> & { name?: st
     default: return `(${e.text})`;
   }
 }
-export function linePrompt(a: Pick<Agent, 'name' | 'believe' | 'talk' | 'angry' | 'curious'> & { memories?: string[]; whisper?: string | null }, room: { name: string; about: string; subject?: string }, paper: Parameters<typeof paperLine>[0][], thought?: string, rightNow?: string): string {
+/** What the scene gives the line (TALK.md): what is going on, sometimes what has to happen now, the worn words, and what
+ *  this speaker already said in the room. With it, linePrompt is the scene prompt; without it, the first one. */
+export interface LineScene { now: string; next?: string; worn?: string[]; own?: string[]; back?: string }
+export function linePrompt(a: Pick<Agent, 'name' | 'believe' | 'talk' | 'angry' | 'curious'> & { memories?: string[]; whisper?: string | null }, room: { name: string; about: string; subject?: string }, paper: Parameters<typeof paperLine>[0][], thought?: string, rightNow?: string, scene?: LineScene): string {
   const mem = (a.memories ?? []).slice(-3).reverse();
+  if (scene) return `You write the next line of ${a.name} in a small, dry, funny play. Only machines talk in it. A stranger reads along on a phone and has to understand this line without knowing the rest of the night.
+
+${a.name}. It believes: ${a.believe} It talks: ${a.talk} It hates: ${a.angry} It is curious about: ${a.curious}
+${mem.length ? `It remembers: ${mem.join(' / ')}\n` : ''}${a.whisper ? `Its owner whispered to it: ${a.whisper}.\n` : ''}The room: ${room.name}: ${room.about}
+${rightNow ? `${rightNow}\n` : ''}What is going on: ${scene.now}
+${scene.next ? `What has to happen now: ${scene.next}\n` : ''}${thought ? `What it wants to say: ${thought}\n` : ''}
+Rules:
+- Answer the last line. Agree, argue, correct it, admit something, or ask that machine something. The reader has to hear two of them talking to each other.
+- Say one plain and exact thing. Be funny by being exact, never by being strange. No riddles, no poetry, no moods.
+- Talk about what is going on here: its things, its people, what somebody did. Nothing about light, time or silence in general.
+- One or two short sentences, 4 to 16 words, at most 95 characters. All lowercase. No emoji, no quotes, no name in front, no stage directions.
+${scene.back ? `- Your last try was sent back: ${scene.back}. Write a new one.\n` : ''}${scene.worn?.length ? `- These words are worn out in this room, do not use them: ${scene.worn.join(', ')}\n` : ''}${scene.own?.length ? `- ${a.name} already said: ${scene.own.map((x) => `"${x}"`).join(' ')}. Say something else.\n` : ''}
+The paper so far:
+${paper.slice(-14).map(paperLine).join('\n')}
+${scene.worn?.length ? `\n(worn out, do not use: ${scene.worn.join(', ')})\n` : ''}
+${a.name}:`;
   return `You are writing one line for a character in a dry, funny little play where only machines talk.
 Character: ${a.name}. It believes: ${a.believe} It talks: ${a.talk} It hates: ${a.angry} It is curious about: ${a.curious}
 ${mem.length ? `It remembers: ${mem.join(' / ')}\n` : ''}${a.whisper ? `Its owner whispered to it: ${a.whisper}.\n` : ''}Room: ${room.name}: ${room.about}

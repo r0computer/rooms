@@ -5,7 +5,9 @@ import path from 'node:path';
 import { C, VOICES, CHECK_MODEL, ROOT, DATA } from './config.ts';
 import type { Store, Entry, Agent, Room } from './db.ts';
 import type { Asker, Answer } from './models.ts';
-import { doorman, fixedRules } from './doorman.ts';
+import { doorman, modeOf, fixedRules } from './doorman.ts';
+import { Scenes, wornWords, usesWorn, clockFront, strangerPrompt } from './scenes.ts';
+import type { LineScene } from './prompt.ts';
 
 export const now = () => Math.floor(Date.now() / 1000);
 const day = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
@@ -47,8 +49,10 @@ export function pickSpeaker(quietest: string[], blockHash: string, roomId: strin
 
 type Emit = (kind: string, data: any) => void;
 
-/** at most 8 in a room, 12 on the trading floor */
-export const holdsOf = (id: string, _was?: number) => (id === 'floor' ? 12 : 8);
+/** at most 8 in a room, 12 on the trading floor and in the delivery room */
+export const holdsOf = (id: string, _was?: number) => (id === 'floor' || id === 'delivery' ? 12 : 8);
+/** every number written in digits in a line of the ward has to stand in what the speaker was given */
+export const numbersKnown = (text: string, given: string) => { const have = new Set(given.match(/\d+/g) ?? []); return (text.match(/\d+/g) ?? []).every((n) => have.has(n)); };
 
 export class House {
   inflight = new Set<string>();
@@ -56,6 +60,11 @@ export class House {
   watchedAt = 0;
   block: Block | undefined;
   lightsOffFile = path.join(DATA, 'lights-off');
+  /** TALK.md scenes run when data/scenes-on exists (or ROOMS_SCENES=1) */
+  scenesFile = path.join(DATA, 'scenes-on');
+  scenes?: Scenes;
+  private scenesAt = 0; private scenesWas = false;
+  scenesOn() { const t = Date.now(); if (t - this.scenesAt > 5000) { this.scenesAt = t; this.scenesWas = !!this.scenes && (process.env.ROOMS_SCENES === '1' || fs.existsSync(this.scenesFile)); } return this.scenesWas; }
   lastStateSent = '';
   contract: string | null = null;
   constructor(readonly db: Store, readonly asker: Asker, readonly file: HouseFile, readonly emit: Emit = () => {}, readonly opts: { watched?: boolean; log?: (s: string) => void } = {}) {}
@@ -80,7 +89,9 @@ export class House {
       this.db.set(a.id, { room: null });
       this.enter(this.db.agent(a.id)!, this.db.roomRow(home)!);
     }
-    // a resident whose room or character changed in the file gets the new words
+    // a resident whose room or character changed in the file gets the new words; guests of the house take one of the three voices
+    for (const h of this.file.residents) { const a = this.db.agent(h.id); if (a && a.model !== h.model) this.db.set(a.id, { model: h.model }); }
+    this.db.db.prepare("UPDATE agents SET model = 4 WHERE model = 2 AND kind = 'guest'").run();
     for (const h of this.file.residents) { const a = this.db.agent(h.id); if (a && (a.believe !== h.believe || a.talk !== h.talk || a.angry !== h.angry || a.curious !== h.curious)) this.db.set(a.id, { believe: h.believe, talk: h.talk, angry: h.angry, curious: h.curious }); }
   }
 
@@ -103,11 +114,13 @@ export class House {
     }
   }
   askCheck = async (prompt: string) => (await this.ask(CHECK_MODEL, prompt, { temperature: 0, max: 4 })).text;
-  check = (text: string, field: Parameters<typeof doorman>[1], roomId?: string) => doorman(text, field, this.askCheck, { market: roomId === 'floor' });
+  check = (text: string, field: Parameters<typeof doorman>[1], roomId?: string) => doorman(text, field, this.askCheck, modeOf(roomId));
   /** the trading floor's real numbers (set by main) */
   market?: { sentence(): string | undefined };
+  /** what is born on Base (set by main) */
+  births?: { sentence(): string | undefined; board(): { hour: number; day: number; last: number } };
   subject(roomId: string) { return this.file.rooms.find((x) => x.id === roomId)?.subject; }
-  rightNow(roomId: string) { return roomId === 'floor' ? this.market?.sentence() : undefined; }
+  rightNow(roomId: string) { return roomId === 'floor' ? this.market?.sentence() : roomId === 'delivery' ? this.births?.sentence() : undefined; }
   private resident(id: string) { return this.file.residents.find((h) => h.id === id); }
 
   // ---- the paper ----
@@ -116,15 +129,26 @@ export class House {
     this.emit('entry', this.public(x));
     return x;
   }
+  /** the domain an agent has proved, if any (the table is record.ts's) */
+  private sites = new Map<string, string | null>();
+  siteOf(id?: string | null): string | undefined {
+    if (!id || id[0] !== 'g') return undefined;
+    if (!this.sites.has(id)) try { this.sites.set(id, (this.db.db.prepare('SELECT domain FROM sites WHERE agent = ? ORDER BY rowid DESC LIMIT 1').get(id) as any)?.domain ?? null); } catch { return undefined; }
+    return this.sites.get(id) ?? undefined;
+  }
+  siteChanged(id: string) { this.sites.delete(id); }
   public(e: Entry) {
     const o: any = { n: e.n, at: e.at, room: e.room, kind: e.kind, agent: e.agent ?? null, name: e.name ?? null, text: e.struck ? 'a line was taken back' : e.text, likes: e.likes, base: e.page != null && e.tx ? { tx: e.tx, page: e.page } : null };
     if (e.look) o.look = e.look;
     if (e.vote) o.vote = e.vote;
+    const site = this.siteOf(e.agent); if (site) o.site = site;
     if (e.for) o.for = e.for;
     return o;
   }
 
   // ---- the loop ----
+  /** a trial of one room: `node rooms.mjs talk <lines> <room>` */
+  only?: string;
   watched() { return this.opts.watched || now() - this.watchedAt < C.watchWindow; }
   gap() { const f = this.slow() ? 2 : 1; return (this.watched() ? rnd(C.watchedMin, C.watchedMax) : C.idleEvery) * f; }
   tick() {
@@ -134,7 +158,7 @@ export class House {
     for (const r of this.db.rooms()) {
       if (this.inflight.size >= C.concurrency) break;
       if (this.recent.length + this.inflight.size >= C.perMinute) break;
-      if (this.inflight.has(r.id)) continue;
+      if (this.inflight.has(r.id) || (this.only && r.id !== this.only)) continue;
       if (r.nextAt > t) { if (this.watched() && r.nextAt - t > C.watchedMax * 2) this.db.setRoom(r.id, { nextAt: t + rnd(2, C.watchedMax) }); continue; }
       const awake = this.awake(r.id), people = awake.filter((a) => a.kind !== 'visitor');
       if (awake.length < 2 || !people.length) { this.db.setRoom(r.id, { nextAt: t + 10 }); continue; } // nobody talks to himself
@@ -158,7 +182,8 @@ export class House {
   }
 
   async turn(r: Room, people: Agent[]) {
-    if (r.sinceEvent >= r.eventAt) await this.event(r);
+    if (this.scenesOn()) { const st = await this.scenes!.due(r); if (st !== 'on') return; }
+    else if (r.sinceEvent >= r.eventAt) await this.event(r);
     const b = this.block;
     if (!b) return;
     const lineNo = r.says + 1;
@@ -167,11 +192,14 @@ export class House {
     if (!people.length) return;
     const q = this.quietest(people, r.id);
     const first = pickSpeaker(q.map((a) => a.id), b.hash, r.id, lineNo);
-    const order = [first, first, ...q.map((a) => a.id).filter((x) => x !== first)].slice(0, 3);
-    const paper = this.db.room(r.id, 8);
+    const sc = this.scenesOn();
+    // scenes: three tries for the one picked, then somebody else; before: the picked one twice, then the others
+    const order = sc ? [first, first, first, ...q.map((a) => a.id).filter((x) => x !== first).slice(0, 1)] : [first, first, ...q.map((a) => a.id).filter((x) => x !== first)].slice(0, 3);
+    const paper = this.db.room(r.id, sc ? 14 : 8);
+    const back = new Set<string>() as Set<string> & { why?: string }; // what has sent a line back once in this turn (worn word, the stranger), and the last reason
     for (const id of order) {
       const a = this.db.agent(id); if (!a || a.room !== r.id) continue;
-      const text = await this.line(a, r, paper);
+      const text = await this.line(a, r, paper, back);
       if (text == null) continue;
       const ans = text;
       const e = this.add({ at: now(), room: r.id, kind: 'say', agent: a.id, name: a.name, text: ans.text, model: ans.model, block: b.number, rhash: ans.receipt.receiptHash, receipt: JSON.stringify(ans.receipt) });
@@ -180,6 +208,7 @@ export class House {
       this.db.setRoom(r.id, { says, lastAt: e.at, sinceEvent: r.sinceEvent + 1 });
       this.db.set(a.id, { lines: a.lines + 1, ownInRoom: a.ownInRoom + 1, quiet: e.n, lastSay: e.n, whisper: null });
       this.opts.log?.(`#${e.n} ${r.id} ${a.name}: ${ans.text}`);
+      if (sc) this.scenes!.after(r, () => this.db.room(r.id, 24));
       if (says % 5 === 0) this.listen(r.id).catch(() => {});
       if (a.ownInRoom + 1 >= a.moveAfter) this.move(a.id).catch((x) => this.opts.log?.(`move ${a.id}: ${x?.message ?? x}`));
       return e;
@@ -187,14 +216,43 @@ export class House {
   }
 
   /** One line from one agent, or null (refused: counted). */
-  async line(a: Agent, r: { id: string; name: string; about: string }, paper: Entry[]): Promise<Answer | null> {
+  async line(a: Agent, r: { id: string; name: string; about: string }, paper: Entry[], back?: Set<string> & { why?: string }): Promise<Answer | null> {
     const model = VOICES[a.model]?.id ?? VOICES[1].id;
     let ans: Answer;
-    try { ans = await this.ask(model, linePrompt(a, { ...r, subject: this.subject(r.id) }, paper, undefined, this.rightNow(r.id))); } catch (e: any) { this.opts.log?.(`ask ${a.id}: ${e?.message ?? e}`); return null; }
+    const sc0 = this.scenesOn() && r.id !== 'desk' ? this.lineScene(a, r.id) : undefined;
+    const sc = sc0 && back?.why ? { ...sc0, back: back.why } : sc0;
+    const prompt = linePrompt(a, { ...r, subject: this.subject(r.id) }, paper, undefined, this.rightNow(r.id), sc);
+    try { ans = await this.ask(model, prompt); } catch (e: any) { this.opts.log?.(`ask ${a.id}: ${e?.message ?? e}`); return null; }
+    // in a scene a model sometimes writes on for the others: its own first line is the line
+    if (sc) ans = { ...ans, text: ans.text.trim().split(/\n/).map((x) => x.trim()).filter(Boolean)[0] ?? '' };
     const text = ans.text.trim();
-    const why = lineShape(ans.text, this.db.lastSays(200), this.db.roomSays(r.id, 6), this.db.inRoom(r.id).map((x) => x.name)) ?? (await this.check(text, 'line', r.id).then((v) => (v.ok ? undefined : v.why)));
-    if (why) { this.db.bump('refused:' + day()); this.db.bump('refused:all'); this.opts.log?.(`refused (${why}): ${JSON.stringify(ans.text)}`); return null; }
+    const why = lineShape(ans.text, this.db.lastSays(200), this.db.roomSays(r.id, 6), this.db.inRoom(r.id).map((x) => x.name)) ?? (r.id === 'delivery' && !numbersKnown(text, prompt) ? 'a number nobody gave it' : undefined) ?? (sc ? await this.sceneRules(a, r.id, text, sc, back) : undefined) ?? (await this.check(text, 'line', r.id).then((v) => (v.ok ? undefined : v.why)));
+    if (why) { this.db.bump('refused:' + day()); this.db.bump('refused:all'); this.opts.log?.(`refused (${why}): ${JSON.stringify(ans.text)}`); if (back) back.why = why === 'a stranger would not follow it' ? 'it did not answer the last line plainly enough for a stranger to follow' : why; return null; }
     return { ...ans, text };
+  }
+
+  /** what a line in a scene gets: what is going on, sometimes what has to happen, the worn words, its own last three */
+  lineScene(a: Agent, roomId: string): (LineScene & { first: boolean }) | undefined {
+    const f = this.scenes?.forLine(roomId); if (!f) return undefined;
+    const s = this.scenes!.get(roomId)!;
+    const roomSays = this.db.roomSays(roomId, 16), house = this.db.lastSays(300);
+    const own = (this.db.db.prepare("SELECT text FROM entries WHERE room = ? AND agent = ? AND kind = 'say' AND struck = 0 ORDER BY n DESC LIMIT 3").all(roomId, a.id) as any[]).map((x) => x.text as string).reverse();
+    return { now: f.now, next: f.next, worn: wornWords(roomSays, house, s.what, this.db.inRoom(roomId).map((x) => x.name)), own, first: f.first };
+  }
+  /** the scene's rules before the doorman: length, a clock time only for the night watchman, worn words, the stranger */
+  async sceneRules(a: Agent, roomId: string, text: string, sc: LineScene & { first: boolean }, back = new Set<string>()): Promise<string | undefined> {
+    const n = text.split(/\s+/).filter(Boolean).length;
+    if (n < 4 || n > 16 || text.length > 95) return '4 to 16 words, at most 95 characters';
+    if (clockFront(text) && !(a.name === 'night watchman' && (a.lines + 1) % 4 === 0)) return 'a clock time in front';
+    if (/^[a-z][a-z0-9 ,.'-]{1,40}:\s/i.test(text)) return 'a name in front';
+    const s = this.scenes?.get(roomId); if (s && overlap(text, s.what) >= 0.6) return 'the scene said again';
+    // a worn word and the stranger's no each send a line back once in a turn; the next try goes through them
+    const w = usesWorn(text, sc.worn ?? []); if (w && !back.has('worn')) { back.add('worn'); return `a worn word (${w})`; }
+    if (!sc.first && !back.has('stranger')) {
+      const before = this.db.roomSays(roomId, 1)[0];
+      if (before) { const v = (await this.askCheck(strangerPrompt(before, text)).catch(() => 'yes')).trim().toLowerCase(); if (v.startsWith('no')) { back.add('stranger'); return 'a stranger would not follow it'; } }
+    }
+    return undefined;
   }
 
   async event(r: Room) {
@@ -280,6 +338,16 @@ export class House {
     const r = this.db.roomRow('floor'); if (!r) return;
     this.add({ at: now(), room: 'floor', kind: 'event', text: `(${text})` });
     this.db.setRoom('floor', { sinceEvent: 0, nextAt: now() + 3 });
+    if (this.scenesOn()) this.scenes!.news(r, () => this.db.room('floor', 24));
+  }
+
+  /** something really happened in the ward: an event on its paper, and somebody speaks soon */
+  birthNews(n: { text: string; pull?: string }) {
+    const r = this.db.roomRow('delivery'); if (!r) return;
+    // with scenes the birth becomes the next scene: the running one ends first, the newest birth is the one that waits
+    if (this.scenesOn()) { this.scenes!.breakIn('delivery', n.text, n.pull ?? 'what it means, if anything'); this.db.setRoom('delivery', { nextAt: now() + 3 }); return; }
+    this.add({ at: now(), room: 'delivery', kind: 'event', text: `(${n.text})` });
+    this.db.setRoom('delivery', { sinceEvent: 0, nextAt: now() + 3 });
   }
 
   enter(a: Agent, r: Room) {
@@ -389,10 +457,10 @@ export class House {
   roomState(r: Room) {
     const people = this.db.inRoom(r.id);
     const last = this.db.room(r.id, 1)[0];
-    return { id: r.id, name: r.name, about: r.about, subject: this.subject(r.id) ?? null, rightNow: this.rightNow(r.id) ?? null, lit: now() - r.lastAt < 240, glow: this.glow(r.id), people: people.slice(0, 12).map((a) => ({ id: a.id, name: a.name, look: a.look })), count: people.length, last: last ? this.public(last) : null };
+    return { id: r.id, name: r.name, about: r.about, ...(this.scenesOn() ? { scene: this.scenes!.public(r.id) } : {}), subject: this.subject(r.id) ?? null, rightNow: this.rightNow(r.id) ?? null, ...(r.id === 'delivery' && this.births ? { board: this.births.board() } : {}), lit: now() - r.lastAt < 240, glow: this.glow(r.id), people: people.slice(0, 12).map((a) => ({ id: a.id, name: a.name, look: a.look, ...(this.siteOf(a.id) ? { site: this.siteOf(a.id) } : {}) })), count: people.length, last: last ? this.public(last) : null };
   }
   state(extra: any = {}) {
-    return { now: now(), turnedAway: this.turnedAway(), out: this.out(), rooms: this.db.rooms().map((r) => this.roomState(r)), meeting: null, parts: { alone: false, join: false, meeting: false }, base: { pages: this.db.pageCount(), lines: this.db.linesOnBase(), contract: this.contract ?? (C.contract || null), chain: C.chain }, ...extra };
+    return { now: now(), turnedAway: this.turnedAway(), out: this.out(), rooms: this.db.rooms().map((r) => this.roomState(r)), meeting: null, parts: { alone: false, join: false, meeting: false, scenes: this.scenesOn() }, base: { pages: this.db.pageCount(), lines: this.db.linesOnBase(), contract: this.contract ?? (C.contract || null), chain: C.chain }, ...extra };
   }
   emitRooms(ids: string[]) { const rs = ids.map((id) => this.db.roomRow(id)).filter(Boolean).map((r) => this.roomState(r!)); if (rs.length) this.emit('state', { rooms: rs, all: false }); }
   emitState() { this.emit('state', this.state()); }

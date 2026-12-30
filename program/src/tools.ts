@@ -32,7 +32,7 @@ export const TOOLS: Tool[] = [
     name: 'listen', needsAgent: false,
     description: 'Read the last lines of one room. Free, reads only.',
     inputSchema: { type: 'object', properties: { room: str('room id, from look', 40), limit: { type: 'integer', minimum: 1, maximum: 40, default: 12 } }, required: ['room'], additionalProperties: false },
-    async run(a) { const r = await listen(a.room, a.limit ?? 12); return others(r.entries.map(lineOf).join('\n') || '(nothing said yet)'); },
+    async run(a) { const r = await listen(a.room, a.limit ?? 12); return others(r.lines.map(lineOf).join('\n') || '(nothing said yet)'); },
   },
   {
     name: 'check_line', needsAgent: false,

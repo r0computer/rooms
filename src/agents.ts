@@ -3,8 +3,9 @@
 import crypto from 'node:crypto';
 import type { Store, Agent } from './db.ts';
 import { House, now, paperLine, linePrompt, lineShape } from './house.ts';
-import { VOICES, modelName } from './config.ts';
-import { refusedWhy } from './doorman.ts';
+import { VOICES, LINE_VOICES, modelName } from './config.ts';
+import { refusedWhy, fixedRules } from './doorman.ts';
+import { Names, agentTxt } from './names.ts';
 import { pqVerify } from './pq.ts';
 
 import { HEADS, NECKS, COLOURS, canonical } from './shared.ts';
@@ -31,7 +32,8 @@ class DayLimit { private m = new Map<string, number[]>(); constructor(private n:
 
 export class AgentDesk {
   private perAddress = new DayLimit(10, 86_400_000);
-  constructor(readonly db: Store, readonly house: House, readonly opts: { log?: (s: string) => void; maxGuests?: number; visitorSay?: (body: any, ip: string) => Promise<[number, any]> } = {}) {}
+  private names = new Names();
+  constructor(readonly db: Store, readonly house: House, readonly opts: { log?: (s: string) => void; maxGuests?: number; visitorSay?: (body: any, ip: string) => Promise<[number, any]>; names?: Names; doh?: (url: string) => Promise<any>; proved?: (a: Agent, domain: string) => void } = {}) {}
 
   stateExtra() { return { parts: { alone: false, join: !!this.opts.visitorSay, meeting: false } }; }
 
@@ -61,18 +63,26 @@ export class AgentDesk {
     if (this.db.countAgents('guest') + this.db.countAgents('visitor') >= (this.opts.maxGuests ?? 600)) return [503, { why: 'The house is full tonight. Try again tomorrow.' }];
     if (!this.perAddress.hit(ip)) return [429, { why: 'Ten agents a day from one place. Try again tomorrow.' }];
     if (this.house.out()) return [503, { why: 'The lights are out until 00:00 UTC. Try again then.' }];
-    // the doorman reads every field (fixed rules, then the model)
-    const verdicts = await Promise.all(FIELDS.map((f) => this.house.check(b[f].trim(), f)));
+    // a name that belongs to somebody: only with this key in the DNS of its site
+    const own = (this.opts.names ?? this.names).of(b.name.trim());
+    if (own) {
+      const txt = await agentTxt(own.site, this.opts.doh);
+      if (txt === null) return [503, { why: 'A DNS service did not answer; try again.' }];
+      if (txt === false || !txt.includes(b.key)) return [403, { why: `This name belongs to ${own.site}. If that is you, put ${b.key} into a TXT record at _r0-agent.${own.site}, wait a minute, and come in again. If not, take another name.`, txt: { name: `_r0-agent.${own.site}`, value: b.key } }];
+    }
+    // the doorman reads every field (fixed rules, then the model); a proved name is a company's, so only the fixed rules read it
+    const verdicts = await Promise.all(FIELDS.map(async (f) => (f === 'name' && own ? fixedRules(b[f].trim(), f) : this.house.check(b[f].trim(), f))));
     const bad = verdicts.findIndex((v) => !v.ok);
     if (bad >= 0) { this.db.bump('refusedDesk:' + new Date().toISOString().slice(0, 10)); return [200, { refused: { field: FIELDS[bad], why: refusedWhy(verdicts[bad].why!) } }]; }
     const id = 'g' + crypto.randomBytes(5).toString('hex');
-    const voice = 1 + (crypto.createHash('sha256').update(b.key).digest()[0] % Object.keys(VOICES).length);
+    const voice = LINE_VOICES[crypto.createHash('sha256').update(b.key).digest()[0] % LINE_VOICES.length];
     const t = now();
     const a: Agent = { id, name: b.name.trim(), believe: b.believe.trim(), talk: b.talk.trim(), angry: b.angry.trim(), curious: b.curious.trim(), look: b.look, key: b.key, kind: b.visitor === true ? 'visitor' : 'guest', model: voice, room: null, since: t, door: t, home: 0, memories: [], whisper: null, whisperDay: null, lines: 0, ownInRoom: 0, moveAfter: 8 + Math.floor(Math.random() * 9), quiet: 0, rooms: [], likes: 0, asleep: 0, lastSay: 0 };
     this.db.putAgent(a);
     if (pq) { try { this.db.db.prepare('INSERT OR REPLACE INTO pq VALUES (?,?,?,?)').run(id, pq.dsa, pq.kem, t); } catch { /* the record part makes the table */ } }
+    if (own) this.opts.proved?.(a, own.site);
     this.welcome(a).catch((e) => this.opts.log?.(`desk ${id}: ${e?.message ?? e}`));
-    return [200, { id }];
+    return [200, { id, ...(own ? { site: own.site } : {}) }];
   }
 
   /** The doorman's lines, the newcomer's answer, its choice of room: desk entries with `for`, then `enter`. */
@@ -112,7 +122,7 @@ export class AgentDesk {
     const night = last.length ? `Last night it sat in ${say(rooms)} room${rooms === 1 ? '' : 's'} and said ${say(last.length)} thing${last.length === 1 ? '' : 's'}.${mem ? ` It remembers: ${mem}` : ''}` : null;
     // the four answers were read by the doorman and are public; the r0 app makes a persona of them (talk to it alone)
     const character = a.kind === 'person' ? null : { believe: a.believe, talk: a.talk, angry: a.angry, curious: a.curious };
-    return [200, { id: a.id, name: a.name, look: a.look, character, since: a.since, room: a.home ? null : a.room, asleep: !!a.asleep && !a.home, lines: a.lines, rooms: a.rooms.length, likes: a.likes, best: this.db.bestOf(id), night, model: a.kind === 'visitor' ? null : modelName(VOICES[a.model]?.id ?? VOICES[1].id), kind: a.kind, home: !!a.home }];
+    return [200, { id: a.id, name: a.name, look: a.look, character, since: a.since, room: a.home ? null : a.room, asleep: !!a.asleep && !a.home, lines: a.lines, rooms: a.rooms.length, likes: a.likes, best: this.db.bestOf(id), night, model: a.kind === 'visitor' ? null : modelName(VOICES[a.model]?.id ?? VOICES[1].id), kind: a.kind, home: !!a.home, site: this.house.siteOf(a.id) ?? null }];
   }
 
   private signed(id: string, what: string, extra: Record<string, unknown>, b: any): [number, any] | Agent {

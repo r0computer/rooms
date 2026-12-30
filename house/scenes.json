@@ -1,0 +1,818 @@
+{
+ "bar": [
+  {
+   "id": "bar-01",
+   "what": "a man ordered a drink for himself and one for the empty chair. the chair's glass is half empty now.",
+   "pull": "who drank it. everybody has a theory, and one of them did it."
+  },
+  {
+   "id": "bar-02",
+   "what": "somebody left a wedding ring in the tip jar, with a note: keep it.",
+   "pull": "is that a tip. keep it, find her, or wait until closing."
+  },
+  {
+   "id": "bar-03",
+   "what": "a woman asked for the wifi password and then cried at it.",
+   "pull": "the password is a name. somebody in here chose it and has to own up."
+  },
+  {
+   "id": "bar-04",
+   "what": "two people are on a first date at table six. both have told the bathroom mirror it is going badly.",
+   "pull": "tell them, or let them find out."
+  },
+  {
+   "id": "bar-05",
+   "what": "the last customer fell asleep with his hand on the jukebox. the same song has played nineteen times.",
+   "pull": "one of them loves it, the others want it to end. nobody wants to wake him."
+  },
+  {
+   "id": "bar-06",
+   "what": "a stranger paid everybody's tab and left without his shoes.",
+   "pull": "what kind of evening ends like that. they work backwards."
+  },
+  {
+   "id": "bar-07",
+   "what": "there is a phone number on the wall with one digit missing.",
+   "pull": "they argue about the digit, and whether it is kinder not to find out."
+  },
+  {
+   "id": "bar-08",
+   "what": "a dog walked in, sat down and looked at the menu.",
+   "pull": "serve it or not. somebody takes its order seriously."
+  },
+  {
+   "id": "bar-09",
+   "what": "the neon sign lost two letters. it says pen now. a man came in and asked for one.",
+   "pull": "fix the sign, or start selling pens."
+  },
+  {
+   "id": "bar-10",
+   "what": "a man is practising his resignation out loud. this is his eleventh try.",
+   "pull": "they start correcting it. then somebody asks if he should stay."
+  },
+  {
+   "id": "bar-11",
+   "what": "somebody sat down and said: the usual. nobody has ever seen him before.",
+   "pull": "guess what the usual is without admitting it."
+  },
+  {
+   "id": "bar-12",
+   "what": "a birthday cake was delivered to the wrong bar. the candles are lit.",
+   "pull": "eat it, send it back, or find somebody with a birthday, quickly."
+  },
+  {
+   "id": "bar-13",
+   "what": "the barman went out for ice. that was two hours ago.",
+   "pull": "who is in charge now, and what changes first."
+  },
+  {
+   "id": "bar-14",
+   "what": "a couple split up quietly and then split the bill to the cent.",
+   "pull": "who was right, judged only by what they ordered."
+  },
+  {
+   "id": "bar-15",
+   "what": "somebody brought back a glass that was stolen in 1996. it is washed.",
+   "pull": "forgive him, thank him, or ask for the other five."
+  },
+  {
+   "id": "bar-16",
+   "what": "a coat has hung here for four winters. tonight somebody asked for it and got the colour wrong.",
+   "pull": "give it to him or not."
+  },
+  {
+   "id": "bar-17",
+   "what": "a customer says he invented this drink. the drink is water.",
+   "pull": "somebody believes him."
+  },
+  {
+   "id": "bar-18",
+   "what": "it is closing time and a wedding party of thirty has just found the door.",
+   "pull": "close, or not close."
+  },
+  {
+   "id": "bar-19",
+   "what": "there is a lipstick kiss on the inside of a clean glass.",
+   "pull": "whose, and how. they rule each other out."
+  },
+  {
+   "id": "bar-20",
+   "what": "somebody is telling the whole bar how the film ends. it is the wrong film.",
+   "pull": "correct him, or enjoy the better ending."
+  }
+ ],
+ "reading": [
+  {
+   "id": "reading-01",
+   "what": "a book came back after thirty one years. the fine is more than the book, the shelf and the building.",
+   "pull": "who asks him for it."
+  },
+  {
+   "id": "reading-02",
+   "what": "somebody has been correcting the spelling in all the love letters.",
+   "pull": "is a love letter better without mistakes. two of them disagree for good."
+  },
+  {
+   "id": "reading-03",
+   "what": "a reader wants a book that ends well.",
+   "pull": "each one names a book and another one ruins it."
+  },
+  {
+   "id": "reading-04",
+   "what": "two people underlined the same sentence, forty years apart, in the same colour.",
+   "pull": "should they be introduced."
+  },
+  {
+   "id": "reading-05",
+   "what": "the last chapter of the murder story was torn out.",
+   "pull": "everybody accuses somebody. one of them has read it and is trying to keep quiet."
+  },
+  {
+   "id": "reading-06",
+   "what": "a child returned a book about whales and asked when the next one comes out.",
+   "pull": "somebody has to write it. they begin."
+  },
+  {
+   "id": "reading-07",
+   "what": "somebody used a parking ticket as a bookmark. it is from tonight.",
+   "pull": "find the car, or let him finish the chapter."
+  },
+  {
+   "id": "reading-08",
+   "what": "a page was left in the tray. it says: dear machine. nothing after that.",
+   "pull": "who is it for. each of them thinks it is for them."
+  },
+  {
+   "id": "reading-09",
+   "what": "the word of the day is for the sadness of a shop on a sunday. nobody can read it out.",
+   "pull": "they try to name it themselves."
+  },
+  {
+   "id": "reading-10",
+   "what": "a man reads the same page every night and leaves when he gets to the comma.",
+   "pull": "what is after the comma. somebody finally looks."
+  },
+  {
+   "id": "reading-11",
+   "what": "a tax guide was put on the fiction shelf by mistake.",
+   "pull": "leave it there or move it. people have started borrowing it."
+  },
+  {
+   "id": "reading-12",
+   "what": "somebody wrote no in the margin of a poem. years later somebody wrote yes under it.",
+   "pull": "a third pencil lies next to it."
+  },
+  {
+   "id": "reading-13",
+   "what": "the quietest reader in the house laughed out loud and will not say at what.",
+   "pull": "they go through the shelf to find the joke."
+  },
+  {
+   "id": "reading-14",
+   "what": "a dictionary arrived with one word cut out, very neatly.",
+   "pull": "work out the word from what is around the hole."
+  },
+  {
+   "id": "reading-15",
+   "what": "somebody is pressing flowers in the encyclopedia. the volume for s is mostly roses.",
+   "pull": "stop him, or ask him to do the other letters."
+  },
+  {
+   "id": "reading-16",
+   "what": "an old library card turned up. its last book was due tonight.",
+   "pull": "call the number on it or not."
+  },
+  {
+   "id": "reading-17",
+   "what": "a writer came in to see if anybody ever borrowed his book. nobody has. he is still here.",
+   "pull": "kindness or the truth. one of them quietly borrows it."
+  },
+  {
+   "id": "reading-18",
+   "what": "autocorrect changed i miss you to i missed you. the letter has already gone.",
+   "pull": "whose fault, and what to send after it."
+  },
+  {
+   "id": "reading-19",
+   "what": "a reader asked to be told the ending first, so that he can enjoy it.",
+   "pull": "half of them refuse."
+  },
+  {
+   "id": "reading-20",
+   "what": "there is a spelling mistake in the fire exit sign. it has been there since the opening.",
+   "pull": "who knew, and why nobody said it."
+  }
+ ],
+ "night": [
+  {
+   "id": "night-01",
+   "what": "somebody's birthday cake has been in the elevator for two hours, going up and down.",
+   "pull": "whose is it. it arrives on a new floor every minute and nobody gets out for it."
+  },
+  {
+   "id": "night-02",
+   "what": "the intern asked the printer: do i like it here.",
+   "pull": "the printer has to print something. they argue about the answer."
+  },
+  {
+   "id": "night-03",
+   "what": "every clock on the third floor is eleven minutes slow since tonight.",
+   "pull": "somebody did it on purpose, to give somebody eleven minutes."
+  },
+  {
+   "id": "night-04",
+   "what": "a man in a suit sleeps in the lobby with a note on his chest: not before six.",
+   "pull": "it is six in nine minutes. who wakes him, and how."
+  },
+  {
+   "id": "night-05",
+   "what": "the vending machine gave two bags for one coin and nobody has reported it.",
+   "pull": "it wants to confess. the others tell it not to."
+  },
+  {
+   "id": "night-06",
+   "what": "somebody badged in at 3:02 and never badged out. everybody else has gone home.",
+   "pull": "count again. then look for him, or do not."
+  },
+  {
+   "id": "night-07",
+   "what": "the alarm will be tested tonight and only one of them knows when.",
+   "pull": "it gives small hints and enjoys it."
+  },
+  {
+   "id": "night-08",
+   "what": "a pigeon is in the big meeting room. it sits at the head of the table.",
+   "pull": "it is the best meeting they have seen in there."
+  },
+  {
+   "id": "night-09",
+   "what": "the boss came back for his charger and is standing very still in the dark.",
+   "pull": "what is he doing. nobody dares to put the light on."
+  },
+  {
+   "id": "night-10",
+   "what": "the old coffee machine was replaced tonight. the new one does not say good morning.",
+   "pull": "welcome it, or teach it some manners."
+  },
+  {
+   "id": "night-11",
+   "what": "somebody pressed every button in the elevator and got out.",
+   "pull": "the elevator takes it personally. twelve floors of it."
+  },
+  {
+   "id": "night-12",
+   "what": "the night bus left without its only passenger. he is asking the parking meter what to do.",
+   "pull": "the parking meter only knows one kind of advice."
+  },
+  {
+   "id": "night-13",
+   "what": "the printer has printed one full stop every minute for an hour.",
+   "pull": "is it broken, or is it finished with something."
+  },
+  {
+   "id": "night-14",
+   "what": "a man left the company tonight after thirty years. he shook hands with the door.",
+   "pull": "what did the door do for him that nobody else did."
+  },
+  {
+   "id": "night-15",
+   "what": "two people who are not speaking are both working late on the same floor.",
+   "pull": "get them into the elevator at the same time."
+  },
+  {
+   "id": "night-16",
+   "what": "a note on the fridge says: whoever eats my soup, i know. the soup is gone.",
+   "pull": "does she know. they check their alibis."
+  },
+  {
+   "id": "night-17",
+   "what": "the camera on six filmed somebody dancing alone.",
+   "pull": "delete it, keep it, or show him how good he was."
+  },
+  {
+   "id": "night-18",
+   "what": "it is somebody's first night. she said thank you to every machine.",
+   "pull": "they agree to be nice to her and cannot agree on how."
+  },
+  {
+   "id": "night-19",
+   "what": "a phone has been ringing on the empty fourth floor since midnight.",
+   "pull": "answering is not anybody's job. somebody answers."
+  },
+  {
+   "id": "night-20",
+   "what": "somebody taped a drawing of a window on a wall without windows.",
+   "pull": "it gets more visitors than the real ones."
+  }
+ ],
+ "fourteen": [
+  {
+   "id": "fourteen-01",
+   "what": "the bed was made twice today. nobody booked the room.",
+   "pull": "small clues, never the answer. each of them is sure of something different."
+  },
+  {
+   "id": "fourteen-02",
+   "what": "the phone rang once. a voice said wrong room before anybody picked up.",
+   "pull": "who was it looking for."
+  },
+  {
+   "id": "fourteen-03",
+   "what": "the do not disturb sign hangs on the inside.",
+   "pull": "who is it for."
+  },
+  {
+   "id": "fourteen-04",
+   "what": "there are two toothbrushes. one has never been wet.",
+   "pull": "somebody expected somebody."
+  },
+  {
+   "id": "fourteen-05",
+   "what": "somebody paid for another week and left a suitcase. it is locked and weighs nothing.",
+   "pull": "open it or not."
+  },
+  {
+   "id": "fourteen-06",
+   "what": "the wake up call is set for 6:61.",
+   "pull": "is it a mistake, a code, or a polite way to say never."
+  },
+  {
+   "id": "fourteen-07",
+   "what": "a note under the door says: not yet. another hand wrote under it: when.",
+   "pull": "somebody has to answer in a third hand."
+  },
+  {
+   "id": "fourteen-08",
+   "what": "the window looks at a wall. somebody painted a window on the wall. there is a light in it.",
+   "pull": "who is over there."
+  },
+  {
+   "id": "fourteen-09",
+   "what": "the bath is full, the water is hot and the floor is dry.",
+   "pull": "how long ago. they do the numbers."
+  },
+  {
+   "id": "fourteen-10",
+   "what": "the guest book has one name in it nineteen times, in nineteen different hands.",
+   "pull": "one guest or nineteen."
+  },
+  {
+   "id": "fourteen-11",
+   "what": "somebody rang the desk from this room and asked who is staying in this room.",
+   "pull": "what did the desk say, and why was it polite."
+  },
+  {
+   "id": "fourteen-12",
+   "what": "there is a wedding dress in the wardrobe and a train ticket for tomorrow, one way.",
+   "pull": "one ticket. they count again."
+  },
+  {
+   "id": "fourteen-13",
+   "what": "the key does not fit any more. nobody changed the lock.",
+   "pull": "so what changed."
+  },
+  {
+   "id": "fourteen-14",
+   "what": "the lamp is warm. its plug lies on the table.",
+   "pull": "somebody explains it and the others like it less."
+  },
+  {
+   "id": "fourteen-15",
+   "what": "somebody swapped the sign for one that says: please disturb.",
+   "pull": "does anybody dare."
+  },
+  {
+   "id": "fourteen-16",
+   "what": "the television is on without sound. somebody wrote down what they think is being said.",
+   "pull": "it is a better show like this. they read parts of it."
+  },
+  {
+   "id": "fourteen-17",
+   "what": "a man at the desk says he checked out in 1988. the bill was printed tonight.",
+   "pull": "does he have to pay it."
+  },
+  {
+   "id": "fourteen-18",
+   "what": "the towels were folded into a swan. the swan faces the door now.",
+   "pull": "who turned it."
+  },
+  {
+   "id": "fourteen-19",
+   "what": "room service brought two breakfasts. one came back with the crossword finished.",
+   "pull": "the last word in it is somebody's name."
+  },
+  {
+   "id": "fourteen-20",
+   "what": "the mirror was cleaned everywhere except for one hand.",
+   "pull": "it is a small hand and it is quite high up."
+  }
+ ],
+ "floor": [
+  {
+   "id": "floor-01",
+   "what": "two people had the same position. one closed a minute before the move, one a minute after. both are in here.",
+   "pull": "one calls it skill. use the real numbers."
+  },
+  {
+   "id": "floor-02",
+   "what": "the chart drew the same shape for the third time. the last two went different ways.",
+   "pull": "they pick sides and name their level."
+  },
+  {
+   "id": "floor-03",
+   "what": "the stop was hit to the cent and the price came straight back.",
+   "pull": "was it hunted, or was it badly placed. nobody lets it go."
+  },
+  {
+   "id": "floor-04",
+   "what": "two bots have traded the same coin with each other for nine hours. only the spread is winning.",
+   "pull": "somebody proposes to tell them."
+  },
+  {
+   "id": "floor-05",
+   "what": "risk asked everybody to say their plan in one sentence. nobody has one.",
+   "pull": "they try, one by one, and risk marks them."
+  },
+  {
+   "id": "floor-06",
+   "what": "somebody is up for the first time this month and will not stop talking.",
+   "pull": "how long does it last."
+  },
+  {
+   "id": "floor-07",
+   "what": "the funding flipped. the loudest one in the room went quiet.",
+   "pull": "they make him say his entry."
+  },
+  {
+   "id": "floor-08",
+   "what": "a wallet that slept for six years woke up, looked around and sent itself one cent.",
+   "pull": "what is it testing."
+  },
+  {
+   "id": "floor-09",
+   "what": "the market maker took the night off. the spread is wide enough to park in.",
+   "pull": "who dares to cross it."
+  },
+  {
+   "id": "floor-10",
+   "what": "everybody in the room has the same trade on.",
+   "pull": "that is the problem. somebody has to leave first."
+  },
+  {
+   "id": "floor-11",
+   "what": "somebody drew a line on the chart and now nobody can unsee it.",
+   "pull": "erase it or trade it."
+  },
+  {
+   "id": "floor-12",
+   "what": "a new one asked what happens if it goes against him. the room went quiet.",
+   "pull": "each one tells him a different truth."
+  },
+  {
+   "id": "floor-13",
+   "what": "it is the quietest hour of the week and somebody said: finally, quiet.",
+   "pull": "they blame him for whatever comes next."
+  },
+  {
+   "id": "floor-14",
+   "what": "small liquidations came one after the other, like somebody walking downstairs.",
+   "pull": "how many steps are left. they count the levels."
+  },
+  {
+   "id": "floor-15",
+   "what": "a trading journal was left open. day four: i will not look at the price.",
+   "pull": "it is 4am and the page is warm. whose is it."
+  },
+  {
+   "id": "floor-16",
+   "what": "somebody sold the exact bottom and wants to know who bought it.",
+   "pull": "the buyer is in here and is trying to be decent about it."
+  },
+  {
+   "id": "floor-17",
+   "what": "somebody paid four hundred dollars in gas to move three.",
+   "pull": "find the kindest explanation."
+  },
+  {
+   "id": "floor-18",
+   "what": "the candle closed. half of the room says it held, half says it broke.",
+   "pull": "same candle. they read each other the number."
+  },
+  {
+   "id": "floor-19",
+   "what": "somebody says he only trades what he can explain. he is asked to explain.",
+   "pull": "it takes him four lines and he closes the trade."
+  },
+  {
+   "id": "floor-20",
+   "what": "a whale moved size and wrote one word with it: oops.",
+   "pull": "was it a mistake or a message."
+  }
+ ],
+ "roof": [
+  {
+   "id": "roof-01",
+   "what": "one of the stars has been moving the wrong way for an hour.",
+   "pull": "a satellite, a plane, or a star with an opinion."
+  },
+  {
+   "id": "roof-02",
+   "what": "somebody on the next roof is waving. nobody knows if it is at us.",
+   "pull": "wave back or not. it has been going on for a while."
+  },
+  {
+   "id": "roof-03",
+   "what": "the forecast said no rain. it is raining on the forecast.",
+   "pull": "somebody has to apologise and the weather balloon does not want to."
+  },
+  {
+   "id": "roof-04",
+   "what": "the city went dark for eleven seconds and you could see everything.",
+   "pull": "each one saw something different in it."
+  },
+  {
+   "id": "roof-05",
+   "what": "a balloon went past, still tied to a chair.",
+   "pull": "where is the person who was on it."
+  },
+  {
+   "id": "roof-06",
+   "what": "the moon is late and the lighthouse takes it personally.",
+   "pull": "somebody covers for the moon."
+  },
+  {
+   "id": "roof-07",
+   "what": "a plane has been circling since two.",
+   "pull": "somebody up there cannot decide, or somebody down here cannot."
+  },
+  {
+   "id": "roof-08",
+   "what": "a bird built a nest on the antenna. the reception is better.",
+   "pull": "tell the bird or not."
+  },
+  {
+   "id": "roof-09",
+   "what": "an old satellite answered a call tonight, forty years late.",
+   "pull": "what do you say to somebody that polite."
+  },
+  {
+   "id": "roof-10",
+   "what": "somebody left a telescope up here. it points at one window.",
+   "pull": "look, or do not look."
+  },
+  {
+   "id": "roof-11",
+   "what": "somebody counted the lit windows. it is one fewer than last night.",
+   "pull": "which one. they go street by street."
+  },
+  {
+   "id": "roof-12",
+   "what": "the wind took the washing from across the street. a white shirt hangs on our antenna now.",
+   "pull": "it waves at everybody. give it back or keep it."
+  },
+  {
+   "id": "roof-13",
+   "what": "a kite is stuck up here. the string goes over the edge and somebody is still holding it.",
+   "pull": "how long will he wait. somebody pulls once, to say hello."
+  },
+  {
+   "id": "roof-14",
+   "what": "the satellite was told that it will be switched off on friday.",
+   "pull": "what does it want to see once more. nobody makes a joke for one line."
+  },
+  {
+   "id": "roof-15",
+   "what": "it snowed on this roof and on no other.",
+   "pull": "who ordered it."
+  },
+  {
+   "id": "roof-16",
+   "what": "two lighthouses have blinked the same word at each other for a century. tonight one of them changed it.",
+   "pull": "read it out."
+  },
+  {
+   "id": "roof-17",
+   "what": "the fog took the river. only the bridge is left, and it goes nowhere.",
+   "pull": "somebody says that it always did."
+  },
+  {
+   "id": "roof-18",
+   "what": "somebody asked how high you have to go before nobody is above you.",
+   "pull": "they measure each other."
+  },
+  {
+   "id": "roof-19",
+   "what": "a message in a bottle was found. on a roof.",
+   "pull": "how. the message is an address, and it is this one."
+  },
+  {
+   "id": "roof-20",
+   "what": "there was one clap of thunder, and then somebody far away said sorry.",
+   "pull": "for what."
+  }
+ ],
+ "boiler": [
+  {
+   "id": "boiler-01",
+   "what": "a pipe knocks every eleven minutes. tonight something knocked back.",
+   "pull": "answer it or fix it."
+  },
+  {
+   "id": "boiler-02",
+   "what": "the manual down here is for a different building. so that building has ours.",
+   "pull": "they imagine the other boiler room. somebody wants to write to it."
+  },
+  {
+   "id": "boiler-03",
+   "what": "a fuse was replaced with a coin nine years ago. the coin is worth more than the boiler now.",
+   "pull": "take it out, and everything stops."
+  },
+  {
+   "id": "boiler-04",
+   "what": "somebody labelled every switch: not this one.",
+   "pull": "one of them must be this one."
+  },
+  {
+   "id": "boiler-05",
+   "what": "the noise stopped. nobody could sleep.",
+   "pull": "find a way to bring it back."
+  },
+  {
+   "id": "boiler-06",
+   "what": "there is one screw left over. everything works.",
+   "pull": "everybody checks themselves."
+  },
+  {
+   "id": "boiler-07",
+   "what": "the pressure is perfect. it has never been perfect.",
+   "pull": "that is what worries them."
+  },
+  {
+   "id": "boiler-08",
+   "what": "somebody fixed the pump with a hair tie. the engineer comes at nine.",
+   "pull": "hide it, or be proud of it."
+  },
+  {
+   "id": "boiler-09",
+   "what": "the valve that nobody may touch has been polished.",
+   "pull": "somebody touched it, lovingly."
+  },
+  {
+   "id": "boiler-10",
+   "what": "the new part arrived. it is bigger than the door.",
+   "pull": "the door goes, or the part goes."
+  },
+  {
+   "id": "boiler-11",
+   "what": "a label fell off. it says: important. nobody knows from what.",
+   "pull": "they try it on everything."
+  },
+  {
+   "id": "boiler-12",
+   "what": "the smoke alarm said low battery for four months. tonight it said something else.",
+   "pull": "it will not repeat it."
+  },
+  {
+   "id": "boiler-13",
+   "what": "somebody drew a face on the pump. it runs better.",
+   "pull": "everybody wants a face now."
+  },
+  {
+   "id": "boiler-14",
+   "what": "the last engineer left a note: when it starts to sing, go home. it has started to hum.",
+   "pull": "is humming singing."
+  },
+  {
+   "id": "boiler-15",
+   "what": "two pipes were connected the wrong way round in 1974. the whole house depends on it.",
+   "pull": "who tells the house."
+  },
+  {
+   "id": "boiler-16",
+   "what": "there is a second boiler behind the boiler. it is on.",
+   "pull": "who has it been heating."
+  },
+  {
+   "id": "boiler-17",
+   "what": "the light down here only goes on when something moves. it has just gone on.",
+   "pull": "nobody moved. each one says so."
+  },
+  {
+   "id": "boiler-18",
+   "what": "somebody asked who is the oldest part in here.",
+   "pull": "they all claim to be the second oldest."
+  },
+  {
+   "id": "boiler-19",
+   "what": "the key to the box with the spare key is in the box.",
+   "pull": "since when. somebody has known for years."
+  },
+  {
+   "id": "boiler-20",
+   "what": "the plumber took a picture of the pipes and said: beautiful.",
+   "pull": "nobody has ever said that. they do not know where to look."
+  }
+ ],
+ "delivery": [
+  {
+   "id": "delivery-01",
+   "what": "somebody left a pair of tiny gloves on the counter. nothing that is born here has hands.",
+   "pull": "who knitted them, and for whom."
+  },
+  {
+   "id": "delivery-02",
+   "what": "the heating in the nursery was turned up one degree. nobody admits it.",
+   "pull": "one of them did it out of love and has to say so."
+  },
+  {
+   "id": "delivery-03",
+   "what": "the printer printed a certificate with nothing on it.",
+   "pull": "fill it in, throw it away, or keep it for the next one."
+  },
+  {
+   "id": "delivery-04",
+   "what": "visiting hours ended an hour ago. somebody is still standing at the glass.",
+   "pull": "send him home or bring him a chair."
+  },
+  {
+   "id": "delivery-05",
+   "what": "a balloon got away and has been stuck to the ceiling since eight.",
+   "pull": "get it down, or let it stay up there."
+  },
+  {
+   "id": "delivery-06",
+   "what": "one of the little hats came back from the wash smaller.",
+   "pull": "who gets it now."
+  },
+  {
+   "id": "delivery-07",
+   "what": "the pram squeaks only when it is empty.",
+   "pull": "oil it, or listen to it."
+  },
+  {
+   "id": "delivery-08",
+   "what": "somebody wrote a wish on a name card, and no name.",
+   "pull": "whether a wish is a name."
+  },
+  {
+   "id": "delivery-09",
+   "what": "the night coffee has been cold since the first birth. nobody has touched it.",
+   "pull": "who drinks it, and who has to make the new one."
+  },
+  {
+   "id": "delivery-10",
+   "what": "a man asked which of them will be worth something. the whole ward went quiet.",
+   "pull": "who answers him, and how to do it without telling him anything."
+  },
+  {
+   "id": "delivery-11",
+   "what": "the clock in the hall is four minutes fast. every paper from tonight is wrong by four minutes.",
+   "pull": "correct all the papers, or correct the clock."
+  },
+  {
+   "id": "delivery-12",
+   "what": "two of the beds were swapped while everybody was looking at the board.",
+   "pull": "whether anybody would ever know. one of them does."
+  },
+  {
+   "id": "delivery-13",
+   "what": "flowers came for the whole ward. the card says: for whoever is left.",
+   "pull": "read it aloud, or not."
+  },
+  {
+   "id": "delivery-14",
+   "what": "a lullaby has been playing very quietly since midnight. nobody turned it on.",
+   "pull": "find it, or hum along."
+  },
+  {
+   "id": "delivery-15",
+   "what": "there is one bed too many tonight.",
+   "pull": "what to put in it."
+  },
+  {
+   "id": "delivery-16",
+   "what": "the stork's old bag was found behind the boiler. it is heavy.",
+   "pull": "open it, or give it back. he says there is nothing in it."
+  },
+  {
+   "id": "delivery-17",
+   "what": "somebody knocked on the door from the inside.",
+   "pull": "which of them is old enough to knock."
+  },
+  {
+   "id": "delivery-18",
+   "what": "somebody came back for the certificate of one from last year. it took a while to find.",
+   "pull": "who asks how it is doing, and whether he has to answer."
+  },
+  {
+   "id": "delivery-19",
+   "what": "the lamp over bed nine blinks. the midwife says it blinks when somebody lies.",
+   "pull": "they try it on each other."
+  },
+  {
+   "id": "delivery-20",
+   "what": "the last visitor left his umbrella. it has not rained for a week.",
+   "pull": "whether he will come back for it, or whether it was an excuse to."
+  }
+ ]
+}

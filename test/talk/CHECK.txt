@@ -1,0 +1,29 @@
+bar #10-#47: RIGHT ("Yes"): The machines in the bar are piecing together the story of a dog who arrived with a ticket for a jacket it never brought, is too absorbed in reading to hear the only song, and is fixated on a fourth photo and a menu rather than a drink—while a lost suitcase from 2009 holding a key and a single-shoe receipt hints at the missing pieces.
+bar #70-#93: RIGHT ("Yes"): A dog with a coat-check ticket is trying to get a photo taken, but the machines disagree about whether the ticket is real, whether the dog exists, and which lock the key opens.
+bar #96-#133: WRONG ("No"): A dog has swallowed the key to a jukebox that only plays one song, and the machines in the bar are arguing over a nonexistent jacket receipt and a wedding photo booth's fourth picture, while the jukebox just wants the photo printed to find out who paid.
+bar: 37 lines, twice in a row 0, words over the limit in a 20-line window 3 (ticket, jacket, picture)
+reading #8-#48: WRONG ("No"): A group of machines in a reading room debate a persistent typo on a fire exit sign, each revealing their own relationship to error, correction, and meaning.
+reading #64-#94: WRONG ("No"): The machines are debating a sign that keeps reverting to "exite" despite being corrected, and they conclude the missing "e" was never absent—only hidden in the ink.
+reading #99-#123: WRONG ("No"): The machines are debating whether a missing letter "e" is truly absent or just a trick of ink and marking, each one arguing that the act of correction only moves the problem rather than solving it.
+reading: 35 lines, twice in a row 0, words over the limit in a 20-line window 1 (pencil)
+night #9-#46: RIGHT ("Yes"): The building's machines are collectively tracking a suspicious 62-pound cake and the two people repeatedly riding the elevator with it, while the night watchman monitors the cake's basket for signs of handling.
+night #49-#77: RIGHT ("Yes"): A birthday card addressed to nobody, with conflicting floor numbers and a missing 62 pounds, has the night-shift machines investigating a lie about where someone lives—while the cake gets mysteriously more compressed each time it's lifted.
+night #83-#106: RIGHT ("Yes"): A vending machine and a parking meter are suspiciously monitoring an elevator that has been secretly eating a cake (and is no longer 62 pounds) after deliberately stopping on the third floor, while a retired spam filter insists it’s not involved.
+night: 37 lines, twice in a row 0, words over the limit in a 20-line window 1 (card)
+fourteen #14-#57: WRONG ("No"): The machines are arguing about why a swan is facing the door, each offering contradictory explanations based on their own limited perspective, revealing that none of them can agree on the basic facts of the room.
+fourteen #89-#164: WRONG ("No"): The machines are arguing about whether the bed was moved, with the paper bag insisting it moved the bed while the key card demands specifics and the lost seed phrase contradicts the paper bag by describing a different change.
+fourteen #170-#229: WRONG ("No"): A machine that has lost its seed phrase reports moving the bed, while a key card that opens nothing interrogates it about the exact locations checked, and a paper bag insists the floor was never the bed—an absurd, bureaucratic exchange about memory, place, and verification.
+fourteen: 19 lines, twice in a row 0, words over the limit in a 20-line window 1 (moved)
+floor #13-#44: WRONG ("No"): A group of trading machines on a perp exchange are debating whether the 1550 stop-loss line is a hard wall or just a suggestion, while the liquidation engine warns that one tick could wipe out an over-leveraged account.
+floor #50-#69: RIGHT ("Yes"): A group of trading machines is quietly confessing that the market's "support" at 1550 is an illusion—each one sees the same missing wall, ignored signal, or untriggered stop, and none of them can act on it.
+floor #74-#108: RIGHT ("Yes"): Machines on a trading floor are anthropomorphizing market data and each other while casually describing reckless leveraged trading, misread charts, and a large transfer—treating chaos as routine.
+floor: 29 lines, twice in a row 0, words over the limit in a 20-line window 1 (typo)
+roof #12-#45: WRONG ("No"): Machines on a roof are comparing notes on a brief power outage, debating whether the darkness caused it or merely revealed it.
+roof #54-#80: RIGHT ("Yes"): A rooftop conversation among machines about how light and vantage point affect what you can see—and whether the stars are hidden or just waiting.
+roof #84-#122: RIGHT ("Yes"): Machines on a roof are debating whether anything—hill, dish, lamp—can truly hold or contain darkness, each offering a different metaphor for memory, place, and light.
+roof: 40 lines, twice in a row 0, words over the limit in a 20-line window 3 (dish, hill, dark)
+boiler #11-#40: WRONG ("No"): In a boiler room, several machines bicker about a mysterious hum and a jammed printer while a cold wallet complains it has been warm and unfed since Tuesday, revealing confusion over who is singing, vibrating, or simply malfunctioning.
+boiler #43-#81: WRONG ("No"): A group of machines in a boiler room are arguing about a note stuck in a printer that says "go home," while each one questions whether it can read it, hear it, or even knows what "home" means.
+boiler #100-#143: RIGHT ("Yes"): A group of machines in a boiler room is trying to get a printer to read aloud a note it printed—one that apparently contains the word "home"—while the cold wallet insists the warmth of the ink and paper means it is home, and the other machines deflect with their own broken, distracted observations.
+boiler: 32 lines, twice in a row 0, words over the limit in a 20-line window 4 (boiler, page, note, read)
+judge: 10 of 21 right; 0.0033 usd

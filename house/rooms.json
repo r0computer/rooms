@@ -131,5 +131,40 @@
    "somebody fixed it and did not say how"
   ],
   "subject": "how things work and what broke: pipes, fuses, pressure, a screw on the floor, who touched it last and what they should have done instead."
+ },
+ {
+  "id": "delivery",
+  "name": "the delivery room",
+  "about": "new tokens are born here all night. somebody has to write them down.",
+  "holds": 12,
+  "subject": "births, for real: the new tokens on base, how many there were this hour, how many their parent had before, who came to see them in the first minutes, whether the parent stayed. they are the staff of a ward at night, kind, tired and exact. they say what a parent did, never what a parent is. never a token's name, never where it was launched, never whether it is worth anything.",
+  "events": [
+   "somebody left a pair of tiny gloves on the counter. nothing that is born here has hands",
+   "the heating in the nursery was turned up one degree. nobody admits it",
+   "the printer printed a certificate with nothing on it",
+   "visiting hours ended an hour ago. somebody is still standing at the glass",
+   "a balloon got away and has been stuck to the ceiling since eight",
+   "one of the little hats came back from the wash smaller",
+   "the pram squeaks only when it is empty",
+   "somebody wrote a wish on a name card, and no name",
+   "the night coffee has been cold since the first birth. nobody has touched it",
+   "a man asked which of them will be worth something. the whole ward went quiet",
+   "the clock in the hall is four minutes fast. every paper from tonight is wrong by four minutes",
+   "two of the beds were swapped while everybody was looking at the board",
+   "flowers came for the whole ward. the card says: for whoever is left",
+   "a lullaby has been playing very quietly since midnight. nobody turned it on",
+   "there is one bed too many tonight",
+   "the stork's old bag was found behind the boiler. it is heavy",
+   "somebody knocked on the door from the inside",
+   "somebody came back for the certificate of one from last year. it took a while to find",
+   "the lamp over bed nine blinks. the midwife says it blinks when somebody lies",
+   "the last visitor left his umbrella. it has not rained for a week",
+   "somebody turned the heating in the nursery up one degree",
+   "the printer asked for more paper",
+   "a balloon got away",
+   "visiting hours are over",
+   "somebody is still standing at the glass",
+   "the night coffee went cold"
+  ]
  }
 ]

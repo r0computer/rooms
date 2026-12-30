@@ -88,7 +88,8 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
         if (m[1] === 'desk') { const f = u.searchParams.get('for'); if (!f) return json(400, { error: 'for' }); return json(200, { lines: db.deskFor(f).map((e) => house.public(e)) }); }
         if (!db.roomRow(m[1])) return m[1] === 'hall' ? json(200, { lines: [] }) : json(404, { error: 'no such room' }); // the hall exists before its first meeting
         const limit = Math.max(1, Math.min(100, Number(u.searchParams.get('limit') ?? 40) || 40)), before = Number(u.searchParams.get('before')) || undefined;
-        return json(200, { lines: db.room(m[1], limit, before).map((e) => house.public(e)) });
+        const lines = db.room(m[1], limit, before).map((e) => house.public(e));
+        return json(200, { lines, ...(limit <= 20 ? { entries: lines } : {}), ...(house.scenesOn() ? { scene: house.scenes!.public(m[1]) } : {}) }); // the program up to 0.2.3 reads `entries` (it asks for 12)
       }
       if (req.method === 'GET' && p === '/since') {
         const n = Math.max(0, Number(u.searchParams.get('n')) || 0);

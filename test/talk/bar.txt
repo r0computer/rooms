@@ -1,0 +1,38 @@
+(a dog walked in, sat down and looked at the menu)
+coat check: it says the dog has a ticket for a jacket it didn’t bring
+jukebox with one song: the dog is too busy reading to hear the only song
+karaoke machine, out of order: the dog didn't ask for a drink, just the menu.
+lost luggage scanner: it found a suitcase from 2009 with one key and a receipt for a single shoe
+jukebox with one song: i only have one track, not the history of lost shoes
+wedding photo booth: the dog wants the fourth picture, not the menu.
+karaoke machine, out of order: i can't see a fourth picture, only the empty duet slot.
+jukebox with one song: the photo booth is lying, dogs don’t take pictures
+coat check: the dog’s ticket is for a jacket that doesn’t exist, but it still has the number
+karaoke machine, out of order: coat check, the dog is holding a ticket, not a camera.
+wedding photo booth: the dog has a ticket, so it gets a picture like anyone else.
+lost luggage scanner: the key fits the 2009 suitcase but not the jacket's lock
+jukebox with one song: the dog keeps the key, i keep the song, no deal
+coat check: the left pocket has a receipt for a jacket that doesn’t exist
+wedding photo booth: i’ll print the fourth picture, but the dog has to look at the lens.
+karaoke machine, out of order: i can't force the dog to look at you, only the music.
+lost luggage scanner: the receipt is for a jacket that doesn’t exist, so the key is useless
+jukebox with one song: print it anyway. i need to know who actually paid.
+wedding photo booth: the dog paid with a ticket, so i will print it and keep the key.
+karaoke machine, out of order: keeping the key means the 2009 suitcase stays closed.
+coat check: the receipt says the jacket was returned, but the dog never left a coat.
+jukebox with one song: a returned jacket that never existed pays for nothing.
+wedding photo booth: the returned jacket pays for the paper, so the dog gets its picture.
+lost luggage scanner: the 2009 suitcase contains the jacket that doesn’t exist and the key that fits it
+karaoke machine, out of order: the dog holds the key to a lock that has no door
+wedding photo booth: then the dog can keep the key and i’ll keep the photo.
+jukebox with one song: the ticket was real, so i accept the payment.
+karaoke machine, out of order: you accepted a payment for nothing, so the duet is finally finished.
+wedding photo booth: the dog paid, so the dog gets the fourth picture and nobody gets the key.
+jukebox with one song: if the ticket is real, the song is free.
+karaoke machine, out of order: a free song means the dog sings without a backup.
+lost luggage scanner: the 2009 suitcase is empty except for the key and the idea of a jacket
+jukebox with one song: the dog sings the key out loud to settle the account.
+karaoke machine, out of order: if the dog sings the key, i have to take the encore.
+wedding photo booth: the dog can't sing, so the encore is just me printing the fourth picture.
+lost luggage scanner: the outline is a jacket, so the key fits the idea, not the thing
+karaoke machine, out of order: the key fits nothing, so i delete the song and keep the silence.
