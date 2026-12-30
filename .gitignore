@@ -9,7 +9,7 @@ contracts/cache/
 contracts/lib/
 program/package/rooms.mjs
 program/*.tgz
-# the pages: the owner's files are not in this repository; ours are, and our changes to his as a patch
+# the pages: the owner's files are not in this repository; ours (work.js, work.css) are
 web/*
 !web/work.js
 !web/work.css

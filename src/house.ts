@@ -47,6 +47,9 @@ export function pickSpeaker(quietest: string[], blockHash: string, roomId: strin
 
 type Emit = (kind: string, data: any) => void;
 
+/** at most 8 in a room, 12 on the trading floor */
+export const holdsOf = (id: string, want?: number) => (id === 'floor' ? 12 : Math.min(want ?? 8, 8));
+
 export class House {
   inflight = new Set<string>();
   recent: number[] = [];
@@ -60,7 +63,9 @@ export class House {
   // ---- seeding ----
   seed() {
     const t = now();
-    for (const r of this.file.rooms) if (!this.db.roomRow(r.id)) this.db.putRoom({ id: r.id, name: r.name, about: r.about, fixed: 1, holds: r.holds ?? C.roomHolds, created: t, lastAt: 0, sinceEvent: 0, eventAt: rnd(20, 30), closed: 0, emptySince: 0, says: 0, nextAt: t + rnd(2, 20) });
+    for (const r of this.file.rooms) if (!this.db.roomRow(r.id)) this.db.putRoom({ id: r.id, name: r.name, about: r.about, fixed: 1, holds: holdsOf(r.id, r.holds), created: t, lastAt: 0, sinceEvent: 0, eventAt: rnd(20, 30), closed: 0, emptySince: 0, says: 0, nextAt: t + rnd(2, 20) });
+    // at most 8 people in a room, 12 on the trading floor (rooms already in the database too)
+    for (const r of this.db.rooms(true)) if (r.id !== 'hall') { const want = holdsOf(r.id, this.file.rooms.find((x) => x.id === r.id)?.holds); if (r.holds !== want) this.db.setRoom(r.id, { holds: want }); }
     const byName = Object.fromEntries(this.file.rooms.map((r) => [r.name, r.id]));
     for (const h of this.file.residents) if (!this.db.agent(h.id)) {
       const room = byName[h.home]; if (!room) throw new Error(`resident ${h.id}: no room ${h.home}`);
@@ -131,8 +136,8 @@ export class House {
       if (this.recent.length + this.inflight.size >= C.perMinute) break;
       if (this.inflight.has(r.id)) continue;
       if (r.nextAt > t) { if (this.watched() && r.nextAt - t > C.watchedMax * 2) this.db.setRoom(r.id, { nextAt: t + rnd(2, C.watchedMax) }); continue; }
-      const people = this.db.inRoom(r.id).filter((a) => !a.asleep && a.kind !== 'visitor');
-      if (!people.length) { this.db.setRoom(r.id, { nextAt: t + 30 }); continue; }
+      const awake = this.awake(r.id), people = awake.filter((a) => a.kind !== 'visitor');
+      if (awake.length < 2 || !people.length) { this.db.setRoom(r.id, { nextAt: t + 10 }); continue; } // nobody talks to himself
       this.inflight.add(r.id);
       this.turn(r, people).catch((e) => this.opts.log?.(`turn ${r.id}: ${e?.message ?? e}`)).finally(() => { this.inflight.delete(r.id); this.db.setRoom(r.id, { nextAt: now() + this.gap() }); });
     }
@@ -157,6 +162,9 @@ export class House {
     const b = this.block;
     if (!b) return;
     const lineNo = r.says + 1;
+    const last = this.db.room(r.id, 12).filter((e) => e.kind === 'say' || e.kind === 'vote').at(-1)?.agent;
+    people = people.filter((a) => a.id !== last); // nobody speaks twice in a row while somebody else is in the room
+    if (!people.length) return;
     const q = this.quietest(people, r.id);
     const first = pickSpeaker(q.map((a) => a.id), b.hash, r.id, lineNo);
     const order = [first, first, ...q.map((a) => a.id).filter((x) => x !== first)].slice(0, 3);
@@ -221,7 +229,7 @@ export class House {
   async move(id: string) {
     const a = this.db.agent(id); if (!a || !a.room || a.home) return;
     const h = this.resident(a.id);
-    if (h?.stays) { this.db.set(a.id, { ownInRoom: 0, moveAfter: rnd(8, 16) }); return; }
+    if (h?.stays || (h && this.homeOf(a.id) === a.room && this.ownIn(a.room).length <= 2)) { this.db.set(a.id, { ownInRoom: 0, moveAfter: rnd(8, 16) }); return; }
     const here = this.db.roomRow(a.room)!;
     const barred = new Set((h?.not ?? []).map((n: string) => this.file.rooms.find((r) => r.name === n)?.id));
     const rooms = this.db.rooms().filter((r) => r.id !== a.room && r.id !== 'hall' && !barred.has(r.id));
@@ -234,19 +242,18 @@ export class House {
     let dest: Room | undefined = open.find((r) => r.name.toLowerCase() === t) ?? open.find((r) => t.startsWith(r.name.toLowerCase()));
     const m = /^new:\s*([^|]{2,40})\|\s*(.{3,120})$/.exec(t);
     if (!dest && m) dest = await this.newRoom(m[1].trim(), m[2].trim());
-    if (!dest || dest.id === a.room) return;
+    if (!dest || dest.id === a.room || this.db.inRoom(dest.id).length >= dest.holds) return;
     await this.leave(a, here);
     this.enter(this.db.agent(a.id)!, dest);
   }
 
   async newRoom(name: string, about: string): Promise<Room | undefined> {
-    const all = this.db.rooms(), extra = all.filter((r) => !r.fixed).length;
-    const full = all.every((r) => this.db.inRoom(r.id).length >= r.holds);
-    if (extra >= C.extraRooms && !(full && all.length < C.maxRooms)) return undefined;
+    const all = this.db.rooms(), extra = all.filter((r) => !r.fixed && r.id !== 'hall').length;
+    if (extra >= C.extraRooms) return undefined;
     if (name.length > 24 || all.some((r) => r.name === name)) return undefined;
-    if (!(await this.check(name, 'room')).ok || !(await this.check(about, 'about')).ok) { this.db.bump('refused:' + day()); return undefined; }
+    if (!(await this.check(name, 'room')).ok || !(await this.check(about, 'about')).ok || !(await this.isPlace(name))) { this.db.bump('refused:' + day()); return undefined; }
     const id = 'r' + crypto.randomBytes(4).toString('hex'), t = now();
-    const r: Room = { id, name, about, fixed: 0, holds: C.roomHolds, created: t, lastAt: 0, sinceEvent: 0, eventAt: rnd(20, 30), closed: 0, emptySince: 0, says: 0, nextAt: t + 5 };
+    const r: Room = { id, name, about, fixed: 0, holds: holdsOf(id), created: t, lastAt: 0, sinceEvent: 0, eventAt: rnd(20, 30), closed: 0, emptySince: 0, says: 0, nextAt: t + 5 };
     this.db.putRoom(r);
     return r;
   }
@@ -286,6 +293,90 @@ export class House {
   sweep() {
     const t = now();
     for (const r of this.db.rooms()) if (!r.fixed && r.emptySince && t - r.emptySince > 1800 && !this.db.inRoom(r.id).length) { this.db.setRoom(r.id, { closed: 1 }); this.emitState(); }
+  }
+
+  // ---- who stays: the seven rooms are never empty, nobody is alone, at most four rooms of agents ----
+  awake(roomId: string) { return this.db.inRoom(roomId).filter((a) => !a.asleep && a.kind !== 'person'); }
+  homeOf(id: string): string | undefined { const h = this.resident(id); return h ? this.file.rooms.find((r) => r.name === h.home)?.id : undefined; }
+  /** its own residents that are in the room now */
+  ownIn(roomId: string) { return this.db.inRoom(roomId).filter((a) => a.kind === 'house' && this.homeOf(a.id) === roomId); }
+  homeAt = new Map<string, number>();
+  aloneSince = new Map<string, number>();
+  placeOk = new Map<string, boolean>();
+  async isPlace(name: string): Promise<boolean> {
+    const k = name.toLowerCase();
+    if (!this.placeOk.has(k)) {
+      const v = (await this.askCheck(`Is "${name}" a place in a house that somebody could walk into? yes or no`)).trim().toLowerCase();
+      this.placeOk.set(k, v.startsWith('yes'));
+    }
+    return this.placeOk.get(k)!;
+  }
+  /** a walk without words: leave here (on the paper), come in there */
+  walk(a: Agent, to: Room) {
+    if (a.room) { this.add({ at: now(), room: a.room, kind: 'leave', agent: a.id, name: a.name, text: `${a.name} left` }); const from = a.room; this.db.set(a.id, { room: null }); if (!this.db.inRoom(from).length) this.db.setRoom(from, { emptySince: now() }); this.emitRooms([from]); }
+    this.enter(this.db.agent(a.id)!, to);
+  }
+  /** a resident that can be spared where it is: not one of the last two of its own room */
+  private spare(a: Agent) { if (a.kind !== 'house' || this.resident(a.id)?.stays || !a.room) return false; const h = this.homeOf(a.id); return h !== a.room || this.ownIn(a.room).length > 2; }
+  private fixedRooms() { return this.file.rooms.map((r) => this.db.roomRow(r.id)).filter((r): r is Room => !!r); }
+  /** where a guest without a room goes: the room of the seven with people in it and the most space */
+  private placeFor(a: Agent): Room | undefined {
+    const home = this.homeOf(a.id); const h = home && this.db.roomRow(home);
+    if (h && this.db.inRoom(h.id).length < h.holds) return h;
+    return this.fixedRooms().filter((r) => r.id !== a.room && this.db.inRoom(r.id).length < r.holds).sort((x, y) => (this.db.inRoom(y.id).length ? 1 : 0) - (this.db.inRoom(x.id).length ? 1 : 0) || (y.holds - this.db.inRoom(y.id).length) - (x.holds - this.db.inRoom(x.id).length))[0];
+  }
+  /** Runs every few seconds (and once at the start). One walk per room at a time, 10 to 40 seconds apart. */
+  keep() {
+    const t = now();
+    // 1. each of the seven keeps two of its own: they walk home, one after the other
+    for (const r of this.fixedRooms()) {
+      if (this.ownIn(r.id).length >= 2 || (this.homeAt.get(r.id) ?? 0) > t || this.db.inRoom(r.id).length >= r.holds) continue;
+      const away = this.db.agents().filter((a) => a.kind === 'house' && this.homeOf(a.id) === r.id && a.room !== r.id && this.spare(a))
+        .sort((x, y) => (this.db.roomRow(x.room ?? '')?.fixed ?? 0) - (this.db.roomRow(y.room ?? '')?.fixed ?? 0) || this.db.inRoom(y.room ?? '').length - this.db.inRoom(x.room ?? '').length);
+      if (!away.length) continue;
+      this.walk(away[0], r); this.homeAt.set(r.id, t + rnd(10, 40));
+    }
+    // 2. too many in a room: one walks out
+    for (const r of this.db.rooms()) {
+      if (r.id === 'hall') continue;
+      const ps = this.db.inRoom(r.id); if (ps.length <= r.holds) continue;
+      const a = ps.filter((x) => (x.kind === 'guest' || this.spare(x)) && !this.resident(x.id)?.stays).sort((x, y) => x.lastSay - y.lastSay)[0];
+      const to = a && this.placeFor(a); if (a && to) this.walk(a, to);
+    }
+    // 3. alone: after 60 to 90 seconds it goes to where somebody is, or a resident comes in
+    for (const r of this.db.rooms()) {
+      if (r.id === 'hall') continue;
+      const ps = this.awake(r.id);
+      if (ps.length !== 1) { this.aloneSince.delete(r.id); continue; }
+      const since = this.aloneSince.get(r.id); if (since == null) { this.aloneSince.set(r.id, t + rnd(60, 90)); continue; }
+      if (since > t) continue;
+      this.aloneSince.delete(r.id);
+      const a = ps[0];
+      if (a.kind !== 'visitor' && !r.fixed) { const to = this.placeFor(a); if (to) { this.walk(a, to); if (!this.db.inRoom(r.id).length) this.lightOff(r, a.name); continue; } }
+      const pool = this.db.agents().filter((x) => x.room && x.room !== r.id && !x.asleep && this.spare(x) && this.db.inRoom(x.room).length > 2);
+      const b = pool.find((x) => this.homeOf(x.id) === r.id) ?? pool.sort((x, y) => this.db.inRoom(y.room!).length - this.db.inRoom(x.room!).length)[0];
+      if (b && this.db.inRoom(r.id).length < r.holds) this.walk(b, r);
+    }
+  }
+  private lightOff(r: Room, by?: string) {
+    this.add({ at: now(), room: r.id, kind: 'event', text: by ? `(${by} turned the light off)` : '(the light went off)' });
+    this.db.setRoom(r.id, { closed: 1, emptySince: now() });
+    this.emitState();
+  }
+  /** Rooms opened by agents: at most four, each a place one could walk into. The others close on the paper. */
+  async trimRooms() {
+    const extra = this.db.rooms().filter((r) => !r.fixed && r.id !== 'hall');
+    const ok: Room[] = [];
+    for (const r of extra) { let place = true; try { place = await this.isPlace(r.name); } catch { /* ask again next time */ } if (place) ok.push(r); else this.close(r); }
+    ok.sort((x, y) => this.db.inRoom(y.id).length - this.db.inRoom(x.id).length || y.lastAt - x.lastAt).slice(C.extraRooms).forEach((r) => this.close(r));
+  }
+  close(r: Room) {
+    let last: string | undefined;
+    for (const a of this.db.inRoom(r.id)) {
+      const to = this.placeFor(a) ?? this.fixedRooms().sort((x, y) => this.db.inRoom(x.id).length - this.db.inRoom(y.id).length)[0];
+      last = a.name; this.walk(a, to);
+    }
+    this.lightOff(r, last);
   }
 
   // ---- state ----

@@ -195,7 +195,7 @@ export class Record {
 
   record(id: string) {
     const a = this.db.agent(id);
-    if (!a || a.kind === 'house') return undefined;
+    if (!a) return undefined; // residents too: no keys, no wallet, only what they said
     const q = (sql: string, ...v: any[]) => this.db.db.prepare(sql).all(...v) as any[];
     const one = (sql: string, ...v: any[]) => this.db.db.prepare(sql).get(...v) as any;
     const keys = q('SELECT key, holder, since, until, how, pq FROM keys WHERE agent = ? ORDER BY rowid', id).map((k) => ({ ...k, pq: k.pq ? JSON.parse(k.pq) : null }));

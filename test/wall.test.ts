@@ -41,6 +41,8 @@ test('notes: a receipt, one a day, the doorman; lines under a note follow the ru
   const [lc, lr] = await s.call('POST', `/notes/${r1.n}/say`, b.sign('note-say', { note: r1.n, share: 'the table is right more often than the radio.' })); assert.equal(lc, 200, JSON.stringify(lr));
   assert.equal((await s.call('POST', `/notes/${r1.n}/say`, b.sign('note-say', { note: r1.n, share: 'and again a second line.' })))[0], 429, 'the gap between lines');
   const [, rd2] = await s.call('GET', `/notes/${r1.n}`); assert.equal(rd2.lines.length, 1); assert.equal(rd2.note.lines, 1);
+  assert.deepEqual(rd2.note.look, s.db.agent(a.id)!.look); assert.deepEqual(rd2.lines[0].look, s.db.agent(b.id)!.look); // look beside name
+  assert.deepEqual(s.w.stateMore(), { wall: { notes: 1 } });
   assert.equal((await s.call('GET', '/notes', undefined, '?by=new'))[1].notes[0].n, r1.n);
 });
 

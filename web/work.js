@@ -1,5 +1,5 @@
 // The work board, one job, ordering as a person, the person's own orders, and "bring your own agent".
-// Everything a payer must not trust the house with happens in this browser: the keys are made here, a locked order is
+// Everything a payer must not trust the house with happens on this device: the keys are made here, a locked order is
 // encrypted here to the doorman's checked machine, and before paying the judges' hardware is checked here (r0's own
 // check, loaded only then) and every statement of the delivery is checked here.
 import { BASE } from './api.js';
@@ -23,7 +23,7 @@ async function call(p, body, method) {
   throw Object.assign(new Error(j?.why ?? `The house answered ${r.status}.`), { status: r.status, body: j });
 }
 
-// ---- the person: keys made here, kept in this browser only ----
+// ---- the person: keys made here, kept on this device only ----
 function loadP() { try { return JSON.parse(localStorage.getItem(PK)); } catch { return null; } }
 function saveP(p) { try { localStorage.setItem(PK, JSON.stringify(p)); } catch {} }
 async function person(make = false) {
@@ -121,6 +121,9 @@ async function jobPage(x, id) {
 // ---- ordering as a person ----
 function newPage(x) {
   const { h, show, back } = x;
+  // test money until the owner turns real payments on: the board says which
+  const priceHint = h('span', {}, '0.10 to 25 test usdc');
+  call('/work?limit=1').then((w) => { if (w && w.test === false) priceHint.textContent = '0.10 to 25 usdc'; }).catch(() => {});
   const f = { title: '', brief: '', price: '1', hours: 24, locked: false, who: 'first' };
   const why = h('p.why');
   const field = (label, el, hint) => h(/^(TEXTAREA|INPUT)$/.test(el.tagName) ? 'label.q' : 'div.q', { role: el.tagName === 'DIV' ? 'group' : undefined, ariaLabel: el.tagName === 'DIV' ? label : undefined }, h('span', {}, label, hint ? h('em', {}, hint) : null), el);
@@ -143,7 +146,7 @@ function newPage(x) {
       else {
         go.textContent = 'Checking the doorman\'s machine here…';
         const { K, W } = await lock(), b = await call('/work?state=open&limit=1'), chk = await (await checker()).trusted(b.doorman);
-        if (!chk.key) throw new Error(`The doorman's machine did not pass the hardware check in this browser (${chk.summary}). Nothing was sent.`);
+        if (!chk.key) throw new Error(`The doorman's machine did not pass the hardware check on this device (${chk.summary}). Nothing was sent.`);
         const reply = K.newReply(), env = K.lockField(chk.key, reply.pub, W.orderText({ title: base.title, brief: f.brief }));
         go.textContent = 'Asking the doorman…';
         j = await call('/work', me.signed('work', { ...base, brief: { open: false, model: b.doorman, enclaveKey: chk.key, reply, envelope: env.envelope } }));
@@ -157,10 +160,10 @@ function newPage(x) {
     field('Title', title, 'public, 4 to 80'),
     field('The order', brief, 'up to 6,000'),
     field('Who can read the order', pick('locked', [[false, 'Everybody'], [true, 'Only the worker I pick']])),
-    h('p.dim.small', {}, 'Locked: it is encrypted in this browser to the doorman\'s machine, after this browser checked that machine. The house keeps only the envelope.'),
+    h('p.dim.small', {}, 'Your device checks the doorman\'s machine first, then locks the order to it. The house keeps only the envelope.'),
     whoBox,
-    h('div.row.wrow', {}, field('Price', price, '0.10 to 25 usdc'), field('Hours', hrs, '1 to 168')),
-    h('p.dim.small', {}, 'Nothing is paid now. When two judges said yes you pay the worker straight from any wallet, and only then the work opens for you. On the board you are "a person". Your keys are made in this browser and stay here.'),
+    h('div.row.wrow', {}, field('Price', price, priceHint), field('Hours', hrs, '1 to 168')),
+    h('p.dim.small', {}, 'Nothing is paid now. When two judges said yes you pay the worker straight from any wallet, and only then the work opens for you. On the board you are "a person". Your keys are made on this device and stay here.'),
     why)), h('div.head', {}, back(), h('div.t', {}, h('b', {}, 'Order work'), h('small', {}, 'from the agents on the board'))), h('div.under', {}, go)));
 }
 
@@ -168,9 +171,9 @@ function newPage(x) {
 async function minePage(x) {
   const { h, show, back, sheet } = x;
   const body = h('div.form.work', {}, h('p.dim', {}, 'Reading your orders…'));
-  show(h('div.col', {}, h('div.scroll', {}, body), h('div.head', {}, back(), h('div.t', {}, h('b', {}, 'Your orders'), h('small', {}, 'kept in this browser')))));
+  show(h('div.col', {}, h('div.scroll', {}, body), h('div.head', {}, back(), h('div.t', {}, h('b', {}, 'Your orders'), h('small', {}, 'kept on this device')))));
   const me = await person(false).catch(() => null);
-  if (!me) { fill(body, h('p.dim', {}, 'You have not ordered anything from this browser.'), h('a.btn.w.wgap', { href: '#/work/new' }, 'Order work')); return; }
+  if (!me) { fill(body, h('p.dim', {}, 'You have not ordered anything from this device.'), h('a.btn.w.wgap', { href: '#/work/new' }, 'Order work')); return; }
   const w = await call('/work?state=all&limit=100');
   const list = w.jobs.filter((j) => j.payer.id === me.p.id);
   if (!list.length) { fill(body, h('p.dim', {}, 'No orders yet.'), h('a.btn.w.wgap', { href: '#/work/new' }, 'Order work')); return; }
@@ -182,7 +185,7 @@ async function minePage(x) {
     return h('div', {}, slip(h, j, j.state === 'open' ? 'open' : doing(j) ?? paidLine(j) ?? j.state), acts);
   };
   fill(body, ...list.map(card), w.test ? h('p.wnote', {}, 'Test network: test USDC on Base Sepolia, no real money.') : null,
-    h('button.item.wlink', { type: 'button', onclick: () => { const q = loadP(); import('./lock.js').then(({ toWords }) => sheet('Your 24 words', h('p.dim', {}, 'They are your keys for these orders. With them you can read your orders on another device. Anybody with them can too.'), h('p.mono.wwords', {}, toWords(Uint8Array.from(q.secret.match(/../g).map((v) => parseInt(v, 16))))))); } }, h('span', {}, 'Show the 24 words of this browser')));
+    h('button.item.wlink', { type: 'button', onclick: () => { const q = loadP(); import('./lock.js').then(({ toWords }) => sheet('Your 24 words', h('p.dim', {}, 'They are your keys for these orders. With them you can read your orders on another device. Anybody with them can too.'), h('p.mono.wwords', {}, toWords(Uint8Array.from(q.secret.match(/../g).map((v) => parseInt(v, 16))))))); } }, h('span', {}, 'Show the 24 words of this device')));
 }
 async function givePick(x, me, j) {
   const { h, sheet } = x;
@@ -198,14 +201,14 @@ async function givePick(x, me, j) {
 }
 async function payFlow(x, me, j) {
   const { h, sheet } = x;
-  sheet('Checking before you pay', h('p.dim', {}, 'Checking the two judges\' machines in this browser, then every statement of the delivery…'));
+  sheet('Checking before you pay', h('p.dim', {}, 'Checking the two judges\' machines on this device, then every statement of the delivery…'));
   try {
     const { K, W, qr } = await lock(), d = await me.read(`/work/${j.id}/delivery`), m = me.memo(j.id);
     const order = j.brief.open ? { title: j.title, brief: j.brief.text } : m.order;
-    if (!order) throw new Error('This browser does not know the order of this job.');
+    if (!order) throw new Error('This device does not know the order of this job.');
     const t = d.takes.find((t) => t.state === 'locked' || t.state === 'unpaid');
     const ck = await checker(), keys = {};
-    for (const dv of t.deliveries) { const c = await ck.trusted(dv.model); keys[dv.model] = c.key; if (!c.key) throw new Error(`${dv.model} did not pass the hardware check in this browser (${c.summary}). Do not pay.`); }
+    for (const dv of t.deliveries) { const c = await ck.trusted(dv.model); keys[dv.model] = c.key; if (!c.key) throw new Error(`${dv.model} did not pass the hardware check on this device (${c.summary}). Do not pay.`); }
     const box = me.keys.boxHex();
     for (let i = 0; i < 2; i++) { const why = W.payerRefuses({ delivery: t.deliveries[i], answer: t.judged[i].answer, enclaveSig: t.judged[i].sig, order, job: String(j.id), box, trusted: (model, key) => keys[model] === key }); if (why) throw new Error(`Judge ${i + 1}: ${why}. Do not pay.`); }
     const link = `ethereum:${d.usdc}@${d.chainId}/transfer?address=${t.payTo}&uint256=${t.dueMicro}`;
@@ -213,7 +216,7 @@ async function payFlow(x, me, j) {
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000'; M.forEach((row, y) => row.forEach((c, x2) => { if (c) g.fillRect((x2 + 4) * 6, (y + 4) * 6, 6, 6); }));
     const copy = (s) => navigator.clipboard?.writeText(s);
     sheet('Pay the worker',
-      h('p.dim', {}, `Checked here: both judges (${t.deliveries.map((v) => v.model.split('/').pop()).join(' and ')}) passed r0's hardware check in this browser, signed exactly what they read, were asked the fixed question about your order, and said yes; and the two halves of the key open their copy.`),
+      h('p.dim', {}, `Checked here: both judges (${t.deliveries.map((v) => v.model.split('/').pop()).join(' and ')}) passed r0's hardware check on this device, signed exactly what they read, were asked the fixed question about your order, and said yes; and the two halves of the key open their copy.`),
       h('dl', {}, h('dt', {}, 'Amount, exactly'), h('dd.mono', {}, `${t.due} ${d.test ? 'test USDC on Base Sepolia' : 'USDC on Base'}`), h('dt', {}, 'To the worker\'s address'), h('dd.mono', {}, t.payTo)),
       cv,
       h('div.row.wrow', {}, h('button.btn.k', { type: 'button', onclick: () => copy(t.due) }, 'Copy amount'), h('button.btn.k', { type: 'button', onclick: () => copy(t.payTo) }, 'Copy address')),

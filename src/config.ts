@@ -39,7 +39,7 @@ export const C = {
   /** credits minted for the pool, a backstop under the money stop (credit estimate, USD per day) */
   poolCapUsd: num('ROOMS_POOL_CAP_USD', 120),
   concurrency: num('ROOMS_CONCURRENCY', 4),
-  roomHolds: 12, extraRooms: 12, maxRooms: 40,
+  roomHolds: 8, extraRooms: 4, maxRooms: 40,
   lineDelayBase: num('ROOMS_BASE_DELAY_S', 600),
   mint: env.ROOMS_MINT ?? '',
   code: env.ROOMS_R0_CODE ?? '',

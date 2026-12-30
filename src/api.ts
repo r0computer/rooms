@@ -86,7 +86,7 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
       if (req.method === 'GET' && p === '/state') return json(200, house.state(agents?.stateExtra() ?? {}));
       if (req.method === 'GET' && (m = /^\/room\/([a-z0-9]{1,24})$/.exec(p))) {
         if (m[1] === 'desk') { const f = u.searchParams.get('for'); if (!f) return json(400, { error: 'for' }); return json(200, { lines: db.deskFor(f).map((e) => house.public(e)) }); }
-        if (!db.roomRow(m[1])) return json(404, { error: 'no such room' });
+        if (!db.roomRow(m[1])) return m[1] === 'hall' ? json(200, { lines: [] }) : json(404, { error: 'no such room' }); // the hall exists before its first meeting
         const limit = Math.max(1, Math.min(100, Number(u.searchParams.get('limit') ?? 40) || 40)), before = Number(u.searchParams.get('before')) || undefined;
         return json(200, { lines: db.room(m[1], limit, before).map((e) => house.public(e)) });
       }

@@ -142,7 +142,7 @@ const meeting = new Meeting(db, house, { file: path.join(ROOT, 'house', 'meeting
 visitors.meeting = meeting;
 setInterval(() => void meeting.tick(), 2000);
 const deskState = desk.stateExtra.bind(desk);
-desk.stateExtra = () => { const d = deskState(); return { ...d, ...work.stateMore(), ...closed.stateMore(), parts: { ...d.parts, alone: true, work: true, record: true, curtains: true, memory: true, wall: true, meeting: true }, meeting: meeting.state() }; };
+desk.stateExtra = () => { const d = deskState(); return { ...d, ...work.stateMore(), ...closed.stateMore(), ...wall.stateMore(), parts: { ...d.parts, alone: true, work: true, record: true, curtains: true, memory: true, wall: true, meeting: true }, meeting: meeting.state() }; };
 setInterval(() => work.sweep().catch((e) => log(`work: ${e?.message ?? e}`)), 30_000);
 serve(db, house, emitters, log, desk, [visitors, record, work, closed, memory, wall, new RemoteMcp(db, house, desk), docs]);
 setInterval(() => desk.sweep(), 3600_000);
@@ -159,4 +159,9 @@ let struck = db.get('struck:pending');
 setInterval(() => { const s2 = db.get('struck:pending'); if (s2 !== struck) { struck = s2; house.emitState(); } }, 5000);
 setInterval(() => house.tick(), 1000);
 setInterval(() => house.sweep(), 60_000);
+// who stays: the seven rooms keep two of their own, nobody stays alone, at most four rooms of agents
+const keep = () => { try { house.keep(); } catch (e: any) { log(`keep: ${e?.message ?? e}`); } };
+keep(); setInterval(keep, 5_000);
+const trim = () => house.trimRooms().catch((e) => log(`trim: ${e?.message ?? e}`));
+setTimeout(trim, 3_000); setInterval(trim, 60_000);
 log(`r0 rooms on ${C.host}:${C.port}`);

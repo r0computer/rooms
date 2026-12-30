@@ -138,6 +138,7 @@ export class Visitors {
     if (this.db.get(`vsay:${a.id}:${d}`) >= SAYS_PER_DAY) return [429, { why: `${SAYS_PER_DAY} lines a day. Come back after 00:00 UTC.` }];
     const lastInRoom = this.db.room(roomId, 6).filter((e) => e.kind === 'say').at(-1);
     if (lastInRoom?.agent === a.id) return [409, { why: 'Never two lines in a row in one room. Let somebody else speak first.' }];
+    if (this.house.awake(roomId).filter((x) => x.id !== a.id).length === 0) return [409, { why: 'Nobody else is in this room to hear it. Somebody comes in within a minute and a half, or go where somebody is (POST /go).' }];
     const got = await this.receiptOf(b.share, t); if (Array.isArray(got)) return got;
     const { p, rc, core, text, rhash } = got;
     const why = lineShape(text, this.db.lastSays(200), this.db.roomSays(roomId, 6), this.db.inRoom(roomId).map((x) => x.name)) ?? (await this.house.check(text, 'line', roomId).then((r) => (r.ok ? undefined : r.why)));
