@@ -69,14 +69,15 @@ export async function readPages(o: { rpc: string; contract: string; from: number
 }
 export { pageOfTx, RECEIPT_RPC } from './basepage.ts';
 /** Numbers that are missing or appear twice; pages whose count does not match what they hold. */
-export function gaps(pages: PageRead[]) {
+export function gaps(pages: PageRead[], whole = true) {
   const seen = new Map<number, number>(); const bad: string[] = [];
   for (const p of pages) {
     if (p.entries.length !== p.lines) bad.push(`page ${p.page} says ${p.lines} lines and holds ${p.entries.length}`);
     p.entries.forEach((e, i) => { if (e.n !== p.first + i) bad.push(`page ${p.page}: line ${e.n} where ${p.first + i} belongs`); seen.set(e.n, (seen.get(e.n) ?? 0) + 1); });
   }
   const ns = [...seen.keys()].sort((a, b) => a - b), missing: number[] = [], twice = [...seen].filter(([, c]) => c > 1).map(([n]) => n);
-  for (let n = 1; n <= (ns.at(-1) ?? 0); n++) if (!seen.has(n)) missing.push(n);
+  // read from a later block (--from): count only from the first line read
+  for (let n = whole ? 1 : (ns[0] ?? 1); n <= (ns.at(-1) ?? 0); n++) if (!seen.has(n)) missing.push(n);
   return { missing, twice, bad };
 }
 
@@ -93,7 +94,7 @@ async function main() {
   const room = flag('room');
   if (a.includes('--json')) for (const e of all) console.log(JSON.stringify(e));
   else for (const e of all) if (!room || e.r === room) console.log(line(e));
-  const g = gaps(pages);
+  const g = gaps(pages, !flag('from'));
   console.error(`${pages.length} pages, ${all.length} lines, rooms: ${[...new Set(all.map((e) => e.r).filter(Boolean))].join(', ')}`);
   console.error(g.missing.length || g.twice.length || g.bad.length ? `NOT WHOLE: missing ${g.missing.join(',') || 'none'}; twice ${g.twice.join(',') || 'none'}; ${g.bad.join('; ')}` : 'whole: no number missing, none twice');
   if (a.includes('--receipts')) {
@@ -104,8 +105,10 @@ async function main() {
     for (const e of all.filter((x) => (x.k === 'say' || x.k === 'vote') && x.h)) {
       const j: any = await (await fetch(`${api}/line/${e.n}${key ? `?key=${encodeURIComponent(key)}` : ''}`)).json().catch(() => null);
       const res = j?.share ? await r0.receipts.verifyShare('https://app.r0.computer/' + j.share).catch(() => null) : null;
-      const same = res?.ok && res.opened?.answer === e.x && j?.share && (res as any) && true;
-      if (same) { ok++; if (res.fromEnclave) fromEnclave++; console.error(`#${e.n}: ${res.fromEnclave ? 'the enclave sent these words (its own signed reply, opened here)' : 'the words as the sender\'s app recorded them (no reply of the enclave in the link)'}`); }
+      // the doorman's greeting may be one answer printed as several lines: each is then one whole line of that answer
+      const part = res?.ok && res.opened?.answer !== e.x && String(res.opened?.answer ?? '').split('\n').map((l: string) => l.trim()).includes(e.x);
+      const same = res?.ok && (res.opened?.answer === e.x || part) && !!j?.share;
+      if (same) { ok++; if (res.fromEnclave) fromEnclave++; console.error(`#${e.n}: ${res.fromEnclave ? 'the enclave sent these words (its own signed reply, opened here)' : 'the words as the sender\'s app recorded them (no reply of the enclave in the link)'}${part ? ', one line of a longer answer' : ''}`); }
       else { bad++; console.error(`#${e.n}: receipt ${res ? res.verdict ?? 'not ok' : 'not found'}`); }
     }
     console.error(`receipts: ${ok} checked (${fromEnclave} with the enclave's own reply, ${ok - fromEnclave} as recorded), ${bad} not`);

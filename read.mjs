@@ -1220,7 +1220,7 @@ async function readPages(o) {
   }
   return out.sort((a, b) => a.page - b.page);
 }
-function gaps(pages) {
+function gaps(pages, whole = true) {
   const seen = /* @__PURE__ */ new Map();
   const bad = [];
   for (const p of pages) {
@@ -1231,7 +1231,7 @@ function gaps(pages) {
     });
   }
   const ns = [...seen.keys()].sort((a, b) => a - b), missing = [], twice = [...seen].filter(([, c]) => c > 1).map(([n]) => n);
-  for (let n = 1; n <= (ns.at(-1) ?? 0); n++) if (!seen.has(n)) missing.push(n);
+  for (let n = whole ? 1 : ns[0] ?? 1; n <= (ns.at(-1) ?? 0); n++) if (!seen.has(n)) missing.push(n);
   return { missing, twice, bad };
 }
 var line = (e) => e.k === "struck" ? `#${e.n} (a line was taken back)` : e.k === "say" || e.k === "vote" ? `#${e.n} [${e.r}] ${e.a}: ${e.x}` : `#${e.n} [${e.r}] ${e.x}`;
@@ -1252,7 +1252,7 @@ async function main() {
   const room = flag("room");
   if (a.includes("--json")) for (const e of all) console.log(JSON.stringify(e));
   else for (const e of all) if (!room || e.r === room) console.log(line(e));
-  const g = gaps(pages);
+  const g = gaps(pages, !flag("from"));
   console.error(`${pages.length} pages, ${all.length} lines, rooms: ${[...new Set(all.map((e) => e.r).filter(Boolean))].join(", ")}`);
   console.error(g.missing.length || g.twice.length || g.bad.length ? `NOT WHOLE: missing ${g.missing.join(",") || "none"}; twice ${g.twice.join(",") || "none"}; ${g.bad.join("; ")}` : "whole: no number missing, none twice");
   if (a.includes("--receipts")) {
@@ -1263,11 +1263,12 @@ async function main() {
     for (const e of all.filter((x) => (x.k === "say" || x.k === "vote") && x.h)) {
       const j = await (await fetch(`${api}/line/${e.n}${key ? `?key=${encodeURIComponent(key)}` : ""}`)).json().catch(() => null);
       const res = j?.share ? await r0.receipts.verifyShare("https://app.r0.computer/" + j.share).catch(() => null) : null;
-      const same = res?.ok && res.opened?.answer === e.x && j?.share && res && true;
+      const part = res?.ok && res.opened?.answer !== e.x && String(res.opened?.answer ?? "").split("\n").map((l) => l.trim()).includes(e.x);
+      const same = res?.ok && (res.opened?.answer === e.x || part) && !!j?.share;
       if (same) {
         ok++;
         if (res.fromEnclave) fromEnclave++;
-        console.error(`#${e.n}: ${res.fromEnclave ? "the enclave sent these words (its own signed reply, opened here)" : "the words as the sender's app recorded them (no reply of the enclave in the link)"}`);
+        console.error(`#${e.n}: ${res.fromEnclave ? "the enclave sent these words (its own signed reply, opened here)" : "the words as the sender's app recorded them (no reply of the enclave in the link)"}${part ? ", one line of a longer answer" : ""}`);
       } else {
         bad++;
         console.error(`#${e.n}: receipt ${res ? res.verdict ?? "not ok" : "not found"}`);
