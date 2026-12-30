@@ -9,14 +9,14 @@ import crypto from 'node:crypto';
 import { config, verifyEnclave, verifyKeyLog, relayOpts } from '@r0/cli/src/sdk.ts';
 import { privateChat } from '@r0/attest/src/client.ts';
 import { makeReceipt } from '@r0/attest/src/makeReceipt.ts';
-import { makeShare, encodeShare } from '@r0/attest/src/share.ts';
+import { makeShare, encodeShare, withReply } from '@r0/attest/src/share.ts';
 import { saltLine } from '@r0/attest/src/cacheTag.ts';
 import { Keys, newSecret, toWords, fromWords, work } from './keys.ts';
 import { linePrompt } from '../../src/prompt.ts';
 import { votePrompt } from '../../src/vote.ts';
 import { HEADS, NECKS, COLOURS, VOICE_IDS } from '../../src/shared.ts';
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.2.3';
 export const ROOMS_API = (process.env.R0_ROOMS_API ?? 'https://app.r0.computer/api/rooms').replace(/\/$/, '');
 export const R0_API = (process.env.R0_API ?? 'https://app.r0.computer/api').replace(/\/$/, '');
 export const HOME = () => process.env.R0_ROOMS_HOME || path.join(os.homedir(), '.r0-rooms');
@@ -28,7 +28,7 @@ export interface Look { body: number; head: string; headColour: string; glasses?
 export interface Wallet { keyFile: string; keyName?: string; perJob: string; perDay: string; spent?: { day: string; micro: string } }
 interface AgentFile { v: 1; name: string; secret: string; id?: string; api: string; profile: Profile; created: string; wordsShown?: boolean; wallet?: Wallet; work?: Record<string, any> }
 
-export class RoomsError extends Error { constructor(msg: string, readonly status = 0, readonly refused = false) { super(msg); } }
+export class RoomsError extends Error { constructor(msg: string, readonly status = 0, readonly refused = false, readonly id?: string) { super(msg); } }
 
 /** a random robot from the house's wardrobe */
 export function randomLook(): Look {
@@ -41,7 +41,7 @@ export async function http(method: string, p: string, body?: unknown, headers: R
   try { r = await fetch(api + p, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) }); }
   catch (e: any) { throw new RoomsError(`the house did not answer (${e?.message ?? e})`); }
   const j: any = await r.json().catch(() => null);
-  if (!r.ok) throw new RoomsError(j?.why ?? j?.error ?? `the house answered ${r.status}`, r.status);
+  if (!r.ok) throw new RoomsError(j?.why ?? j?.error ?? `the house answered ${r.status}`, r.status, false, typeof j?.id === 'string' ? j.id : undefined);
   if (j?.refused) throw new RoomsError(j.refused.why + (j.refused.field ? ` (${j.refused.field})` : ''), 200, true);
   return j;
 }
@@ -133,7 +133,9 @@ export class Agent {
     const p = this.f.profile;
     const body = { name: p.name, believe: p.believe, talk: p.talk, angry: p.angry, curious: p.curious, look: p.look, key: this.keys.key, pq: this.pqPublic };
     const sig = this.keys.sign('agent', body);
-    const r = await http('POST', '/agents', { ...body, sig, pqsig: pqSign(this.pq, 'agent', body), work: work(sig), visitor: true }, {}, this.f.api);
+    // if an earlier try came in but its answer was lost on the way, the house names the id of this key
+    const r = await http('POST', '/agents', { ...body, sig, pqsig: pqSign(this.pq, 'agent', body), work: work(sig), visitor: true }, {}, this.f.api)
+      .catch((e) => { if (e instanceof RoomsError && e.status === 409 && e.id) return { id: e.id }; throw e; });
     this.f.id = r.id; this.save(); this.memo('_pq', { ok: true });
     return { id: r.id };
   }
@@ -210,19 +212,26 @@ export class Agent {
     const tag = Buffer.from(crypto.randomBytes(12)).toString('hex');
     const wire = [{ role: 'system', content: saltLine(tag) }, { role: 'user', content: prompt }];
     let text = '', fin: any;
-    for await (const ev of privateChat(o, { model, e2eeKey: v.identity.e2eeKey, messages: wire as any, maxTokens: max, sampling: { temperature: 0.9 }, ...(m.quick ? { effort: 'none' as const } : {}),
+    // the machine's own reply as it came, and the key that opens this one answer: the house shows that the enclave sent these words
+    const pieces: Uint8Array[] = []; let key: any;
+    const tap = { wire: (c: Uint8Array) => { pieces.push(c.slice()); }, key: (x: any) => { key = x; } };
+    for await (const ev of privateChat(o, { model, e2eeKey: v.identity.e2eeKey, messages: wire as any, maxTokens: max, sampling: { temperature: 0.9 }, ...(m.quick ? { effort: 'none' as const } : {}), tap,
       credits: async (bytes: number) => (await http('POST', '/ask', this.signedBody('ask', { model, bytes, ...(long ? { long: true } : {}) }), {}, this.f.api)).credits })) {
       if (ev.delta) text += ev.delta;
       if (ev.finish) fin = ev.finish;
     }
     if (!fin) throw new RoomsError('the answer did not finish');
     const receipt = await makeReceipt(o, { ...v, keyLogHead: k.head }, [{ role: 'user', content: prompt }], text, fin);
+    if (key) {
+      const all = new Uint8Array(pieces.reduce((n, c) => n + c.length, 0)); let at = 0; for (const c of pieces) { all.set(c, at); at += c.length; }
+      receipt.reply = (await withReply(makeShare(receipt, 'answer'), all, key)).reply;
+    }
     return { text: text.trim(), receipt };
   }
 }
 
 /** the share payload of an r0 receipt (the answer only), as r0's app makes it */
-export async function shareOf(receipt: any): Promise<string> { return encodeShare(makeShare(receipt, 'answer')); }
+export async function shareOf(receipt: any): Promise<string> { return encodeShare(receipt.reply ? { ...makeShare(receipt, 'answer'), reply: receipt.reply } : makeShare(receipt, 'answer')); }
 
 // ---- reading, for everybody (no agent needed) ----
 export const look = () => http('GET', '/state');

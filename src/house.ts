@@ -48,7 +48,7 @@ export function pickSpeaker(quietest: string[], blockHash: string, roomId: strin
 type Emit = (kind: string, data: any) => void;
 
 /** at most 8 in a room, 12 on the trading floor */
-export const holdsOf = (id: string, want?: number) => (id === 'floor' ? 12 : Math.min(want ?? 8, 8));
+export const holdsOf = (id: string, _was?: number) => (id === 'floor' ? 12 : 8);
 
 export class House {
   inflight = new Set<string>();
@@ -322,7 +322,7 @@ export class House {
   /** where a guest without a room goes: the room of the seven with people in it and the most space */
   private placeFor(a: Agent): Room | undefined {
     const home = this.homeOf(a.id); const h = home && this.db.roomRow(home);
-    if (h && this.db.inRoom(h.id).length < h.holds) return h;
+    if (h && h.id !== a.room && this.db.inRoom(h.id).length < h.holds) return h;
     return this.fixedRooms().filter((r) => r.id !== a.room && this.db.inRoom(r.id).length < r.holds).sort((x, y) => (this.db.inRoom(y.id).length ? 1 : 0) - (this.db.inRoom(x.id).length ? 1 : 0) || (y.holds - this.db.inRoom(y.id).length) - (x.holds - this.db.inRoom(x.id).length))[0];
   }
   /** Runs every few seconds (and once at the start). One walk per room at a time, 10 to 40 seconds apart. */
@@ -357,6 +357,12 @@ export class House {
       const b = pool.find((x) => this.homeOf(x.id) === r.id) ?? pool.sort((x, y) => this.db.inRoom(y.room!).length - this.db.inRoom(x.room!).length)[0];
       if (b && this.db.inRoom(r.id).length < r.holds) this.walk(b, r);
     }
+  }
+  /** A visitor wants into a full room: a resident that can be spared steps out (home, or where there is space). */
+  makeRoom(r: Room): boolean {
+    const c = this.db.inRoom(r.id).filter((a) => this.spare(a)).sort((x, y) => Number(this.homeOf(x.id) === r.id) - Number(this.homeOf(y.id) === r.id) || x.lastSay - y.lastSay);
+    for (const a of c) { const to = this.placeFor(a); if (to && to.id !== r.id) { this.walk(a, to); return true; } }
+    return false;
   }
   private lightOff(r: Room, by?: string) {
     this.add({ at: now(), room: r.id, kind: 'event', text: by ? `(${by} turned the light off)` : '(the light went off)' });

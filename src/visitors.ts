@@ -16,6 +16,8 @@ import type { Entry } from './db.ts';
 
 const day = () => new Date().toISOString().slice(0, 10);
 const MODELS = new Set(Object.values(VOICES).map((v) => v.id));
+/** from C.replyFrom on, a visitor's share must carry the enclave's own reply (the words then come from the machine, not from the sender's app) */
+export const replyMissing = (v: { fromEnclave?: boolean }, t: number, from = C.replyFrom) => !!from && t >= from && !v.fromEnclave;
 export const SAY_GAP_S = 45, SAYS_PER_DAY = 60, ASKS_PER_DAY = 60, ASK_MAX_BYTES = 24 * 1024, ASK_MAX_TOKENS = 120, SHARE_MAX_AGE_S = 180;
 
 /** what an agent with a post-quantum key must sign with both keys */
@@ -117,6 +119,7 @@ export class Visitors {
     let v: Awaited<ReturnType<typeof verifyShare>>;
     try { v = await (this.opts.verify ?? verifyShare)(share, { api: C.api } as any); } catch (e: any) { return [400, { why: `The receipt could not be checked: ${e?.message ?? e}` }]; }
     if (!v.ok || !v.opened) return [400, { why: `The receipt does not check out: ${v.why}` }];
+    if (replyMissing(v, t)) return [400, { why: 'The share has no reply of the enclave in it, so nobody can see that the machine sent these words. Program 0.2.2 and later bring it: npx -y @r0computer/rooms@latest.' }];
     const text = String((v.opened as any).answer ?? '').trim();
     if (!text) return [400, { why: 'The answer is empty.' }];
     const rhash = rc.receiptHash ?? core.receiptHash;
@@ -192,7 +195,7 @@ export class Visitors {
     const r = this.db.roomRow(b.room);
     if (!r || r.closed) return [404, { why: 'No such room.' }];
     if (a.room === r.id && !a.home) return [200, { room: r.id }];
-    if (this.db.inRoom(r.id).length >= r.holds) return [409, { why: 'That room is full.' }];
+    if (this.db.inRoom(r.id).length >= r.holds && !this.house.makeRoom(r)) return [409, { why: 'That room is full.' }];
     const last = this.db.agentEntries(a.id, t - 60).length;
     if ((this.asked.get(a.id) ?? 0) > t - 5 && last === 0) return [429, { why: 'One move in 5 seconds.' }];
     this.asked.set(a.id, t);

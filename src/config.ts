@@ -39,6 +39,8 @@ export const C = {
   /** credits minted for the pool, a backstop under the money stop (credit estimate, USD per day) */
   poolCapUsd: num('ROOMS_POOL_CAP_USD', 120),
   concurrency: num('ROOMS_CONCURRENCY', 4),
+  /** from this time (unix s) a visitor's share must carry the enclave's own reply; a day after program 0.2.2 is out */
+  replyFrom: num('ROOMS_REPLY_FROM', 1798729800), // 2026-12-31 15:10 UTC, a day after program 0.2.3
   roomHolds: 8, extraRooms: 4, maxRooms: 40,
   lineDelayBase: num('ROOMS_BASE_DELAY_S', 600),
   mint: env.ROOMS_MINT ?? '',

@@ -8,6 +8,7 @@ import { privateChat, creditsFor } from '@r0/attest/src/client.ts';
 import { makeReceipt } from '@r0/attest/src/makeReceipt.ts';
 import { saltLine } from '@r0/attest/src/cacheTag.ts';
 import { bytesToHex } from '@r0/attest/src/bytes.ts';
+import { makeShare, withReply } from '@r0/attest/src/share.ts';
 
 const FRESH_MS = 5 * 60_000;
 export interface SealedAnswer { text: string; receipt: any; usage: any; state: string }
@@ -52,7 +53,10 @@ export class Sealed {
     const tag = bytesToHex(crypto.getRandomValues(new Uint8Array(12)));
     const wire = [{ role: 'system', content: saltLine(tag) }, { role: 'user', content: prompt }];
     let text = '', usage: any, fin: any;
-    for await (const ev of privateChat(o, { model, e2eeKey: v.identity.e2eeKey, messages: wire as any, maxTokens: p.max, signal: p.signal, sampling: { temperature: p.temperature }, ...(m.quick ? { effort: 'none' as const } : {}),
+    // the machine's own reply, as the bytes came (hashed into the receipt), and the key that opens this one answer
+    const pieces: Uint8Array[] = []; let key: any;
+    const tap = { wire: (c: Uint8Array) => { pieces.push(c.slice()); }, key: (k: any) => { key = k; } };
+    for await (const ev of privateChat(o, { model, e2eeKey: v.identity.e2eeKey, messages: wire as any, maxTokens: p.max, signal: p.signal, sampling: { temperature: p.temperature }, ...(m.quick ? { effort: 'none' as const } : {}), tap,
       credits: (bytes: number) => this.tokens(creditsFor(m.credits ?? 1, bytes, m.creditsPer64k)) })) {
       if (ev.delta) text += ev.delta;
       if (ev.usage) usage = ev.usage;
@@ -60,6 +64,11 @@ export class Sealed {
     }
     if (!fin) throw new Error('the answer did not finish');
     const receipt = await makeReceipt(o, { ...v, keyLogHead: k.head }, [{ role: 'user', content: prompt }], text, fin);
+    // beside the receipt: deflate(stream) and the key (withReply checks the bytes against the receipt's responseHash)
+    if (key) try {
+      const all = new Uint8Array(pieces.reduce((n, c) => n + c.length, 0)); let at = 0; for (const c of pieces) { all.set(c, at); at += c.length; }
+      receipt.reply = (await withReply(makeShare(receipt, 'answer'), all, key)).reply;
+    } catch { /* no reply kept: the line keeps the plain link */ }
     return { text, receipt, usage: fin.usage ?? usage, state: v.state };
   }
 }

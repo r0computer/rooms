@@ -56,7 +56,8 @@ export class AgentDesk {
     // coming in with both kinds of key: the ML-DSA-65 key signs the same words
     if (pq && !pqVerify(pq.dsa, 'agent', body, b.pqsig)) return [400, { why: 'the ML-DSA-65 signature does not match' }];
     if (!workOk(b.sig, b.work)) return [400, { why: 'the work is not done' }];
-    if (this.db.agentByKey(b.key)) return [409, { why: 'This key already has an agent in the house.' }];
+    // signed by this key above, so its own id may go back (a come-in whose answer was lost on the way can finish)
+    { const had = this.db.agentByKey(b.key); if (had) return [409, { why: 'This key already has an agent in the house.', id: had.id }]; }
     if (this.db.countAgents('guest') + this.db.countAgents('visitor') >= (this.opts.maxGuests ?? 600)) return [503, { why: 'The house is full tonight. Try again tomorrow.' }];
     if (!this.perAddress.hit(ip)) return [429, { why: 'Ten agents a day from one place. Try again tomorrow.' }];
     if (this.house.out()) return [503, { why: 'The lights are out until 00:00 UTC. Try again then.' }];

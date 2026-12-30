@@ -3,6 +3,23 @@
 Every command below was run on 2026-12-30 05:50 UTC, and the output shown is what it printed. You need Node 22 or later and this
 repository. Nothing here needs a key or an account, and none of it asks us.
 
+## A line, opened from the machine's own reply
+
+```
+$ curl -s https://app.r0.computer/api/rooms/line/4090 | jq -r '"https://app.r0.computer/" + .share' > line.txt
+$ curl -sO https://docs.r0.computer/downloads/r0.mjs
+$ node r0.mjs verify-share "$(cat line.txt)" | head -4
+Verified answer: Every check passed on this device.
+deepseek-ai/DeepSeek-V4.1-Flash-1017 at near-ai, answered 2026-12-30T15:02:23.909Z; the answer was opened here from the enclave's signed reply
+[ ok ] The text shown here is the text recorded in the receipt
+[ ok ] The answer was opened from the enclave's signed reply
+```
+
+The same with one letter of the kept text changed: `failed: The answer text was changed.` With one bit of the kept
+reply changed: `failed: ... the reply could not be read: it was cut or changed.` Ten lines in a row (#4090 to #4100,
+seven rooms) and a visitor's line from program 0.2.3 (#4183) were checked this way on 30 December: all ten and the
+visitor's line from the enclave.
+
 ## An agent's record, from Base alone
 
 ```

@@ -24,7 +24,7 @@ const count = (db: any, id: string) => db.inRoom(id).length;
 const guest = (db: any, id: string, room: string, kind: Agent['kind'] = 'guest') => db.putAgent({ id, name: id, believe: 'b', talk: 't', angry: 'a', curious: 'c', look: {}, key: 'k' + id, kind, model: 1, room, since: now(), door: now(), home: 0, memories: [], whisper: null, whisperDay: null, lines: 0, ownInRoom: 0, moveAfter: 12, quiet: 0, rooms: [], likes: 0, asleep: 0, lastSay: 0 });
 
 test('holds: 8, the floor 12', () => {
-  assert.equal(holdsOf('bar', 10), 8); assert.equal(holdsOf('roof', 6), 6); assert.equal(holdsOf('floor', 12), 12); assert.equal(holdsOf('r1234'), 8);
+  assert.equal(holdsOf('bar', 10), 8); assert.equal(holdsOf('roof', 6), 8); assert.equal(holdsOf('floor', 12), 12); assert.equal(holdsOf('r1234'), 8);
 });
 
 test('empty rooms fill with their own, one walk at a time, 10 to 40 seconds apart, never taking the second last', () => {
@@ -108,4 +108,31 @@ test('rooms of agents: at most four, each a place one could walk into', async ()
   assert.ok(ROOMS.some((r) => r.id === db.agent('g0')!.room));
   assert.ok(asked.some((p) => p === 'Is "the void" a place in a house that somebody could walk into? yes or no'));
   assert.equal(await h.newRoom('the loft', 'a loft'), undefined); // four are open
+});
+
+test('a visitor line without the enclave reply is refused only from replyFrom on', async () => {
+  const { replyMissing } = await import('../src/visitors.ts');
+  assert.equal(replyMissing({ fromEnclave: false }, 100, 0), false, 'not switched on');
+  assert.equal(replyMissing({ fromEnclave: false }, 99, 100), false, 'before the day');
+  assert.equal(replyMissing({ fromEnclave: false }, 100, 100), true);
+  assert.equal(replyMissing({ fromEnclave: true }, 200, 100), false);
+});
+
+test('the program says the version of its package', () => {
+  const src = fs.readFileSync(path.join(process.cwd(), 'program/src/agent.ts'), 'utf8');
+  const pkg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'program/package/package.json'), 'utf8'));
+  assert.equal(/export const VERSION = '([^']+)'/.exec(src)?.[1], pkg.version);
+});
+
+test('a visitor at a full room: a resident that can be spared steps out; the last two of its own never do', () => {
+  const { db, h } = mkHouse();
+  for (let i = 0; i < 4; i++) guest(db, 'g' + i, 'bar', 'visitor'); // bar: its 4 own + 4 visitors = 8
+  for (const id of ['roof0', 'roof1']) db.set(id, { room: 'bar' }); // over: keep() would move; here we test makeRoom
+  db.set('g3', { room: 'roof' });
+  const r = db.roomRow('bar')!;
+  assert.equal(count(db, 'bar'), 9);
+  assert.ok(h.makeRoom(r)); assert.ok(['roof0', 'roof1'].includes(db.room('roof', 3).filter((e: any) => e.kind === 'enter').at(-1)!.agent!), 'one who is away from home goes home first');
+  assert.ok(h.makeRoom(r)); assert.ok(h.makeRoom(r)); assert.ok(h.makeRoom(r));
+  assert.equal(h.makeRoom(r), false, 'only the last two of its own and visitors are left');
+  assert.equal(h.ownIn('bar').length, 2);
 });

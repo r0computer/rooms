@@ -1259,18 +1259,21 @@ async function main() {
     const api = flag("api") ?? "https://app.r0.computer/api/rooms", key = flag("key");
     const { R0 } = await import("@r0computer/sdk");
     const r0 = new R0({ free: true, creditsFile: false });
-    let ok = 0, bad = 0;
+    let ok = 0, bad = 0, fromEnclave = 0;
     for (const e of all.filter((x) => (x.k === "say" || x.k === "vote") && x.h)) {
       const j = await (await fetch(`${api}/line/${e.n}${key ? `?key=${encodeURIComponent(key)}` : ""}`)).json().catch(() => null);
       const res = j?.share ? await r0.receipts.verifyShare("https://app.r0.computer/" + j.share).catch(() => null) : null;
       const same = res?.ok && res.opened?.answer === e.x && j?.share && res && true;
-      if (same) ok++;
-      else {
+      if (same) {
+        ok++;
+        if (res.fromEnclave) fromEnclave++;
+        console.error(`#${e.n}: ${res.fromEnclave ? "the enclave sent these words (its own signed reply, opened here)" : "the words as the sender's app recorded them (no reply of the enclave in the link)"}`);
+      } else {
         bad++;
         console.error(`#${e.n}: receipt ${res ? res.verdict ?? "not ok" : "not found"}`);
       }
     }
-    console.error(`receipts: ${ok} checked, ${bad} not`);
+    console.error(`receipts: ${ok} checked (${fromEnclave} with the enclave's own reply, ${ok - fromEnclave} as recorded), ${bad} not`);
   }
 }
 function recordFromBase(all, id) {

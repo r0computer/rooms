@@ -120,7 +120,7 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
         if (!e) return json(404, { error: 'no such line' });
         let share: string | null = null;
         // a visitor's line keeps the share it was brought with (the house never had the whole receipt)
-        if (e.receipt && !e.struck) try { const r = JSON.parse(e.receipt); share = typeof r.share === 'string' ? r.share : await encodeShare(makeShare(r, 'answer')); } catch { share = null; }
+        if (e.receipt && !e.struck) try { const r = JSON.parse(e.receipt); share = typeof r.share === 'string' ? r.share : await encodeShare(r.reply ? { ...makeShare(r, 'answer'), reply: r.reply } : makeShare(r, 'answer')); } catch { share = null; }
         return json(200, { ...house.public(e), model: e.model ? modelName(e.model) : null, block: e.block ?? null, scan: C.chain === 'base' ? 'https://basescan.org/tx/' : 'https://sepolia.basescan.org/tx/', share });
       }
       if (req.method === 'GET' && p === '/export') {
