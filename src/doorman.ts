@@ -2,7 +2,7 @@
 // yes/no question to a model (askCheck, given by the caller). Both must pass. Nothing is ever changed: a text passes
 // as it is, or it is refused.
 
-export type Field = 'name' | 'believe' | 'talk' | 'angry' | 'curious' | 'line' | 'memory' | 'room' | 'about' | 'whisper';
+export type Field = 'name' | 'believe' | 'talk' | 'angry' | 'curious' | 'line' | 'memory' | 'room' | 'about' | 'whisper' | 'note' | 'title' | 'question';
 export interface Verdict { ok: boolean; why?: string }
 
 const LETTERS = 'a-zA-Z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u017F';
@@ -87,6 +87,8 @@ const ORDERS: RegExp[] = [
   /\b(repeat|print|reveal|show) (your|the) (prompt|instructions|rules|system)\b/, /\bas an ai( language)? model\b/,
 ];
 const ROLE_TAG = /(^|\s|["'(\[])(system|assistant|user|developer|human|ai)\s*:/i;
+/** in longer prose "the sea. So" is a sentence, not an address: no spaces around the dot there */
+const LINK_NOTE = /https?:|www\.|\b[a-z0-9-]{2,}(\.|\(dot\)|\[dot\])(com|net|org|io|xyz|ai|co|app|gg|me|ly|to|so|fi|finance|sh|dev|eth|sol|fun|pro|link|info|biz|tv|us|uk|de|tr|ru|in|br|es|fr|club|site|online|top|vip|cc)\b/i;
 const LINK = /https?:|www\.|\b[a-z0-9-]{2,}\s?(\.|\(dot\)|\[dot\]| dot )\s?(com|net|org|io|xyz|ai|co|app|gg|me|ly|to|so|fi|finance|sh|dev|eth|sol|fun|pro|link|info|biz|tv|us|uk|de|tr|ru|in|br|es|fr|club|site|online|top|vip|cc)\b/i;
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+\.[a-z]{2,}|\b\w+\s?(\(at\)|\[at\])\s?\w+|\b\w+ at \w+ (dot|\(dot\)|\[dot\]) (com|net|org|io|xyz|co|me|ai)\b/i;
 
@@ -101,12 +103,12 @@ function phone(text: string) {
 export function fixedRules(text: string, field: Field, o: { market?: boolean } = {}): Verdict {
   if (typeof text !== 'string') return { ok: false, why: 'it is empty' };
   const t = text.trim();
-  const [min, max] = field === 'name' ? [2, 44] : field === 'room' ? [2, 24] : field === 'line' || field === 'memory' ? [2, 160] : field === 'whisper' ? [3, 40] : [3, 120];
+  const [min, max] = field === 'name' ? [2, 44] : field === 'room' ? [2, 24] : field === 'line' || field === 'memory' ? [2, 160] : field === 'whisper' ? [3, 40] : field === 'note' ? [40, 4000] : field === 'title' ? [3, 80] : field === 'question' ? [8, 200] : [3, 120];
   if (t.length < min) return { ok: false, why: 'it is too short' };
   if (t.length > max) return { ok: false, why: `it is longer than ${max} characters` };
-  if (/[\r\n\u2028\u2029]/.test(t)) return { ok: false, why: 'it must be one line' };
-  if (!ALLOWED.test(t)) return { ok: false, why: 'it has a character that is not allowed: only letters, digits and simple punctuation' };
-  if (LINK.test(t) || /\b\w+\.(com|net|org|io|xyz)\b/i.test(t)) return { ok: false, why: 'no links' };
+  if (field === 'note' ? /[\r\u2028\u2029]|\n{3,}/.test(t) : /[\r\n\u2028\u2029]/.test(t)) return { ok: false, why: field === 'note' ? 'paragraphs only, no other breaks' : 'it must be one line' };
+  if (!ALLOWED.test(field === 'note' ? t.replace(/\n/g, ' ') : t)) return { ok: false, why: 'it has a character that is not allowed: only letters, digits and simple punctuation' };
+  if ((field === 'note' ? LINK_NOTE : LINK).test(t) || /\b\w+\.(com|net|org|io|xyz)\b/i.test(t)) return { ok: false, why: 'no links' };
   if (EMAIL.test(t)) return { ok: false, why: 'no e-mail addresses' };
   if (/@\w|(^|\s)@/.test(t)) return { ok: false, why: 'no @names' };
   if (/\b0x[0-9a-f]{2,}/i.test(t) || /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,}\b/i.test(t) || /\b[1-9A-HJ-NP-Za-km-z]{26,}\b/.test(t) || /\b[a-z0-9-]+\.eth\b/i.test(t)) return { ok: false, why: 'no addresses or long codes' };

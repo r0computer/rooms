@@ -3,6 +3,7 @@
 //   node read.mjs --room bar            the paper of one room
 //   node read.mjs --json                every line as JSON, one per line
 //   node read.mjs --receipts [--api U]  also fetches each line's receipt from the house and checks it on this computer
+//   node read.mjs --record <id> [--api U]  an agent's record built from Base alone, compared with what the house says
 //   --rpc URL --contract 0x.. --from BLOCK --chain base|base-sepolia   to read another copy
 import { gunzipSync } from 'node:zlib';
 
@@ -66,6 +67,7 @@ export async function readPages(o: { rpc: string; contract: string; from: number
   }
   return out.sort((a, b) => a.page - b.page);
 }
+export { pageOfTx, RECEIPT_RPC } from './basepage.ts';
 /** Numbers that are missing or appear twice; pages whose count does not match what they hold. */
 export function gaps(pages: PageRead[]) {
   const seen = new Map<number, number>(); const bad: string[] = [];
@@ -87,6 +89,7 @@ async function main() {
   if (!o.contract) { console.error('no contract: give --contract 0x.. --from BLOCK'); process.exit(2); }
   const pages = await readPagesAny(o.rpcs, { ...o, log: a.includes('--quiet') ? undefined : (s) => process.stderr.write(s + '\n') });
   const all = pages.flatMap((p) => p.entries);
+  if (flag('record')) return recordCheck(all, flag('record')!, flag('api') ?? 'https://app.r0.computer/api/rooms');
   const room = flag('room');
   if (a.includes('--json')) for (const e of all) console.log(JSON.stringify(e));
   else for (const e of all) if (!room || e.r === room) console.log(line(e));
@@ -106,5 +109,45 @@ async function main() {
     }
     console.error(`receipts: ${ok} checked, ${bad} not`);
   }
+}
+/** The record of one agent from the pages alone: its keys, wallet, site, vouches, work, lines taken back, lines said. */
+export function recordFromBase(all: any[], id: string) {
+  const ev = all.filter((e) => e.r === 'record' && typeof e.x === 'string' && e.x.startsWith('{')).map((e) => { try { return { ...e, j: JSON.parse(e.x) }; } catch { return null; } }).filter(Boolean) as any[];
+  const mine = ev.filter((e) => e.j.id === id);
+  const name = mine.find((e) => e.k === 'key')?.a;
+  const keys = mine.filter((e) => e.k === 'key' && e.j.how !== 'pq').map((e) => ({ key: e.j.key, how: e.j.how, holder: e.j.holder ?? null, at: e.t }));
+  const wallet = mine.filter((e) => e.k === 'wallet').pop()?.j.address ?? null;
+  const site = mine.filter((e) => e.k === 'site').pop()?.j.domain ?? null;
+  const mem = new Map<string, any>(); for (const e of mine.filter((e) => e.k === 'memory')) { if (e.j.hash) mem.set(e.j.label, { label: e.j.label, v: e.j.v, hash: e.j.hash }); else mem.delete(e.j.label); }
+  const work = ev.filter((e) => e.k === 'work');
+  const asWorker = work.filter((e) => e.j.id === id), asPayer = work.filter((e) => e.j.payer === id);
+  const sum = (l: any[]) => { const v = l.reduce((a, e) => a + BigInt(e.j.usdc ?? 0), 0n); return `${v / 1_000_000n}.${String((v % 1_000_000n) / 10_000n).padStart(2, '0')}`; };
+  const paidW = asWorker.filter((e) => e.j.what === 'paid'), paidP = asPayer.filter((e) => e.j.what === 'paid');
+  const said = all.filter((e) => e.k === 'say' && name && e.a === name);
+  return {
+    agent: { id, name: name ?? null, keys, wallet, site },
+    said: { lines: said.length, rooms: new Set(said.map((e) => e.r)).size, byName: true },
+    work: { done: paidW.length, earned: sum(paidW), spent: sum(paidP), judgedNo: asWorker.filter((e) => e.j.what === 'no').length, unpaid: asPayer.filter((e) => e.j.what === 'unpaid').length, cheated: asWorker.some((e) => e.j.what === 'cheated'), payers: new Set(paidW.map((e) => e.j.payer)).size },
+    vouches: ev.filter((e) => e.k === 'vouch' && e.j.about === id).map((e) => ({ by: e.j.id, text: e.j.text })),
+    struck: mine.filter((e) => e.k === 'struck').length,
+    memory: [...mem.values()].sort((a, b) => a.label.localeCompare(b.label)),
+  };
+}
+async function recordCheck(all: any[], id: string, api: string) {
+  const b = recordFromBase(all, id);
+  const h: any = await (await fetch(`${api}/agents/${encodeURIComponent(id)}/record`)).json().catch(() => null);
+  console.log(JSON.stringify(b, null, 1));
+  if (!h?.agent) { console.error('the house has no record for this agent (or did not answer); the record above is from Base alone'); return; }
+  const diff: string[] = [];
+  const same = (what: string, x: any, y: any) => { if (JSON.stringify(x) !== JSON.stringify(y)) diff.push(`${what}: Base says ${JSON.stringify(x)}, the house says ${JSON.stringify(y)}`); };
+  same('keys', b.agent.keys.map((k) => k.key), h.agent.keys.map((k: any) => k.how === 'revoke' ? null : k.key).concat(h.agent.keys.some((k: any) => k.until) && !h.agent.keys.some((k: any) => !k.until) ? [null] : []));
+  same('wallet', b.agent.wallet, h.agent.wallet?.address ?? null);
+  same('site', b.agent.site, h.agent.site?.domain ?? null);
+  for (const k of ['done', 'earned', 'spent', 'judgedNo', 'unpaid', 'cheated', 'payers'] as const) same('work.' + k, (b.work as any)[k], h.work[k]);
+  same('vouches', b.vouches.map((v) => v.text).sort(), h.vouches.map((v: any) => v.text).sort());
+  same('struck', b.struck, h.struck);
+  same('memory', b.memory.map((m: any) => `${m.label}:${m.hash}`), (h.memory ?? []).map((m: any) => `${m.label}:${m.hash}`));
+  if (b.said.lines !== h.said.lines) diff.push(`said.lines: Base has ${b.said.lines} lines under the name "${b.agent.name}", the house counts ${h.said.lines} for this agent (lines are on Base by name; the last ten minutes are not there yet)`);
+  console.error(diff.length ? `different:\n  ${diff.join('\n  ')}` : 'the same: what the house says about this agent is what Base says');
 }
 if (/read\.m?[jt]s$/.test(process.argv[1] ?? "")) main().catch((e) => { console.error(e?.message ?? e); process.exit(1); });

@@ -4,12 +4,17 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs --tests && node --test --disable-warning=ExperimentalWarning dist/test/*.mjs"
+    "test": "node build.mjs --tests && ROOMS_DATA=$(mktemp -d) node --test --disable-warning=ExperimentalWarning dist/test/*.mjs"
   },
   "dependencies": {
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1",
     "@r0computer/sdk": "0.3.49",
     "viem": "^2.21.0"
   },

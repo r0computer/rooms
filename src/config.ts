@@ -15,6 +15,10 @@ export const VOICES: Record<number, { id: string; name: string }> = {
   3: { id: 'Qwen/Qwen3.8-27B', name: 'Qwen 3.8 27B' },
   4: { id: 'Qwen/Qwen3-VL-30B-A3B-Instruct', name: 'Qwen3 VL 30B' },
 };
+/** The two judges of delivered work (both must say yes) and the two models that read an accused work. Chosen by the
+ *  judges' test (60 pairs) among the models r0's own check calls verified. */
+export const JUDGE_MODELS: [string, string] = (env.ROOMS_JUDGES?.split(',') as [string, string]) ?? ['deepseek-ai/DeepSeek-V4.1-Flash-1017', 'Qwen/Qwen3-VL-30B-A3B-Instruct'];
+export const ACCUSE_MODELS: [string, string] = (env.ROOMS_ACCUSERS?.split(',') as [string, string]) ?? ['Qwen/Qwen3.6-35B-A3B-FP8', 'Qwen/Qwen3.8-27B'];
 /** The doorman's model check: the cheapest of them. */
 export const CHECK_MODEL = env.ROOMS_CHECK_MODEL ?? 'Qwen/Qwen3.6-35B-A3B-FP8';
 export const modelName = (id: string) => Object.values(VOICES).find((v) => v.id === id)?.name ?? id.split('/').pop()!;

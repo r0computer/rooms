@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "noEmit": true,
     "allowImportingTsExtensions": true, "skipLibCheck": true, "typeRoots": ["../chat/node_modules/@types"], "types": ["node"], "lib": ["ES2023", "DOM"],
-    "paths": { "@r0/*": ["../chat/packages/*"], "viem": ["../chat/node_modules/viem"], "viem/*": ["../chat/node_modules/viem/*"] }
+    "paths": { "@r0/*": ["../chat/packages/*"], "viem": ["../chat/node_modules/viem"], "viem/*": ["../chat/node_modules/viem/*"], "@r0computer/post-quantum/*": ["../chat/node_modules/@r0computer/post-quantum/*"] }
   },
   "include": ["src/**/*.ts", "test/**/*.ts", "program/src/**/*.ts"]
 }

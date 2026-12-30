@@ -11,7 +11,7 @@ export interface Entry {
 }
 export interface Agent {
   id: string; name: string; believe: string; talk: string; angry: string; curious: string; look: any; key: string | null;
-  kind: 'house' | 'guest' | 'visitor'; model: number; room: string | null; since: number; door: number; home: number;
+  kind: 'house' | 'guest' | 'visitor' | 'person'; model: number; room: string | null; since: number; door: number; home: number;
   memories: string[]; whisper: string | null; whisperDay: string | null; lines: number; ownInRoom: number; moveAfter: number;
   quiet: number; rooms: string[]; likes: number; asleep: number; lastSay: number;
 }

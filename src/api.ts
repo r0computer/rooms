@@ -55,15 +55,26 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
 
   const server = http.createServer(async (req, res) => {
     const origin = String(req.headers.origin ?? '');
-    const cors: Record<string, string> = ORIGINS.has(origin) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
-    const json = (code: number, body: any, extra: Record<string, string> = {}) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...cors, ...extra }); res.end(JSON.stringify(body)); };
+    // DOORS: every read is open to any website (no cookies here; signed reads carry their own signature); writes only from ours
+    const isRead = req.method === 'GET' || (req.method === 'OPTIONS' && /^GET$/i.test(String(req.headers['access-control-request-method'] ?? '')));
+    const cors: Record<string, string> = isRead ? { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'etag' } : ORIGINS.has(origin) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};
+    const json = (code: number, body: any, extra: Record<string, string> = {}) => {
+      const text = JSON.stringify(body);
+      if (req.method === 'GET' && code === 200 && !/[?&]as=/.test(req.url ?? '')) {
+        // public reads: an ETag, and 304 when the caller already has it
+        const tag = 'W/"' + crypto.createHash('sha1').update(text).digest('base64url').slice(0, 22) + '"';
+        if (req.headers['if-none-match'] === tag) { res.writeHead(304, { etag: tag, 'cache-control': 'no-cache', ...cors }); res.end(); return; }
+        res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-cache', etag: tag, 'x-content-type-options': 'nosniff', ...cors, ...extra }); res.end(text); return;
+      }
+      res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...cors, ...extra }); res.end(text);
+    };
     try {
       const u = new URL(req.url ?? '/', 'http://x');
       const p = u.pathname.replace(/^\/api\/rooms(?=\/|$)/, '') || '/';
-      if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-allow-headers': 'content-type, x-rooms-key, x-rooms-agent', 'access-control-max-age': '600' }); return res.end(); }
+      if (req.method === 'OPTIONS') { res.writeHead(204, { ...cors, 'access-control-allow-methods': 'GET, POST, PUT, DELETE', 'access-control-allow-headers': 'content-type, x-rooms-key, x-rooms-agent, x-payment', 'access-control-max-age': '600' }); return res.end(); }
       if (!C.previewOff && (req.headers['x-rooms-key'] ?? u.searchParams.get('key')) !== C.previewKey) return json(404, { error: 'not found' });
       let body: any;
-      if (req.method === 'POST' || req.method === 'PUT') {
+      if (req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') {
         const chunks: Buffer[] = []; let size = 0;
         for await (const c of req) { size += (c as Buffer).length; if (size > MAX_BODY) return json(413, { error: 'too large' }); chunks.push(c as Buffer); }
         try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { return json(400, { error: 'not json' }); }

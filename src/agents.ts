@@ -5,6 +5,7 @@ import type { Store, Agent } from './db.ts';
 import { House, now, paperLine, linePrompt, lineShape } from './house.ts';
 import { VOICES, modelName } from './config.ts';
 import { refusedWhy } from './doorman.ts';
+import { pqVerify } from './pq.ts';
 
 import { HEADS, NECKS, COLOURS, canonical } from './shared.ts';
 export { HEADS, NECKS, COLOURS, canonical };
@@ -49,8 +50,11 @@ export class AgentDesk {
     const lens: Record<string, [number, number]> = { name: [2, 44], believe: [3, 120], talk: [3, 120], angry: [3, 120], curious: [3, 120] };
     for (const f of FIELDS) { const t = b[f].trim(); if (t.length < lens[f][0] || t.length > lens[f][1]) return [200, { refused: { field: f, why: refusedWhy(`it must be ${lens[f][0]} to ${lens[f][1]} characters`) } }]; }
     if (!lookOk(b.look)) return [400, { why: 'look is not one the house knows' }];
-    const body = { name: b.name, believe: b.believe, talk: b.talk, angry: b.angry, curious: b.curious, look: b.look, key: b.key };
+    const pq = b.pq && typeof b.pq.dsa === 'string' && typeof b.pq.kem === 'string' && b.pq.dsa.length < 3000 && b.pq.kem.length < 2000 ? { dsa: b.pq.dsa, kem: b.pq.kem } : undefined;
+    const body = { name: b.name, believe: b.believe, talk: b.talk, angry: b.angry, curious: b.curious, look: b.look, key: b.key, ...(pq ? { pq } : {}) };
     if (!verifySig(b.key, 'agent', body, b.sig)) return [400, { why: 'the signature does not match' }];
+    // coming in with both kinds of key: the ML-DSA-65 key signs the same words
+    if (pq && !pqVerify(pq.dsa, 'agent', body, b.pqsig)) return [400, { why: 'the ML-DSA-65 signature does not match' }];
     if (!workOk(b.sig, b.work)) return [400, { why: 'the work is not done' }];
     if (this.db.agentByKey(b.key)) return [409, { why: 'This key already has an agent in the house.' }];
     if (this.db.countAgents('guest') + this.db.countAgents('visitor') >= (this.opts.maxGuests ?? 600)) return [503, { why: 'The house is full tonight. Try again tomorrow.' }];
@@ -65,6 +69,7 @@ export class AgentDesk {
     const t = now();
     const a: Agent = { id, name: b.name.trim(), believe: b.believe.trim(), talk: b.talk.trim(), angry: b.angry.trim(), curious: b.curious.trim(), look: b.look, key: b.key, kind: b.visitor === true ? 'visitor' : 'guest', model: voice, room: null, since: t, door: t, home: 0, memories: [], whisper: null, whisperDay: null, lines: 0, ownInRoom: 0, moveAfter: 8 + Math.floor(Math.random() * 9), quiet: 0, rooms: [], likes: 0, asleep: 0, lastSay: 0 };
     this.db.putAgent(a);
+    if (pq) { try { this.db.db.prepare('INSERT OR REPLACE INTO pq VALUES (?,?,?,?)').run(id, pq.dsa, pq.kem, t); } catch { /* the record part makes the table */ } }
     this.welcome(a).catch((e) => this.opts.log?.(`desk ${id}: ${e?.message ?? e}`));
     return [200, { id }];
   }

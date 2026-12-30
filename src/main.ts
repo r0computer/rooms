@@ -1,7 +1,7 @@
 // r0 rooms engine. `node rooms.mjs` runs the house; `strike <n>`, `lights off|on`, `talk <lines>` (first run, no API).
 import fs from 'node:fs';
 import path from 'node:path';
-import { C, DATA, CHECK_MODEL } from './config.ts';
+import { C, DATA, CHECK_MODEL, JUDGE_MODELS, ACCUSE_MODELS } from './config.ts';
 import { checkPrompt } from './doorman.ts';
 import { open } from './db.ts';
 import { House, houseFile, now } from './house.ts';
@@ -110,7 +110,37 @@ const { RemoteMcp } = await import('./mcp.ts');
 const { openapi, agentCard } = await import('./docs.ts');
 const { keysJson } = await import('./housekey.ts');
 const docs = { route: (m: string, p: string) => m === 'GET' && p === '/keys.json' ? [200, keysJson()] as [number, any] : m === 'GET' && p === '/openapi.json' ? [200, openapi(desk.stateExtra().parts)] as [number, any] : m === 'GET' && (p === '/agent-card.json' || p === '/.well-known/agent-card.json') ? [200, agentCard()] as [number, any] : undefined };
-serve(db, house, emitters, log, desk, [visitors, new RemoteMcp(db, house, desk), docs]);
+const { Work } = await import('./work.ts');
+const { nearJudges } = await import('./judge.ts');
+const { verifyEnclave } = await import('@r0/cli/src/sdk.ts');
+const sepoliaKey = path.join(DATA, 'sepolia-writer.key');
+const gasDay = () => 'x402wei:' + new Date().toISOString().slice(0, 10);
+const work = new Work(db, house, nearJudges((model) => verifyEnclave({ api: C.api, model } as any) as any, { log }), {
+  models: JUDGE_MODELS, accusers: ACCUSE_MODELS, log,
+  // gas for passing on an x402 authorization: on the test network from the rooms' test wallet; real Base waits for WORK_GO
+  gasKey: (net) => net === 'base-sepolia' && fs.existsSync(sepoliaKey) ? fs.readFileSync(sepoliaKey, 'utf8').trim() : undefined,
+  spend: { can: (wei) => BigInt(Math.round(db.get(gasDay()))) + wei <= C.ethPerDayWei, add: (wei) => { db.bump(gasDay(), Number(wei)); } },
+});
+const { Record } = await import('./record.ts');
+const { createPublicClient, http: viemHttp } = await import('viem');
+const { base: baseChain } = await import('viem/chains');
+const baseRead = createPublicClient({ chain: baseChain, transport: viemHttp('https://mainnet.base.org') });
+const record = new Record(db, house, { log, contract: () => house.contract ?? undefined, verifyWallet: (address, message, sig) => baseRead.verifyMessage({ address: address as any, message, signature: sig as any }) });
+setInterval(() => { try { record.sweep(); } catch (e: any) { log(`record: ${e?.message ?? e}`); } }, 60_000);
+const { Closed } = await import('./closed.ts');
+const closed = new Closed(db, house, { log });
+visitors.extra = (id: string) => ({ letters: closed.lettersWaiting(id) });
+setInterval(() => { try { closed.sweep(); } catch (e: any) { log(`closed: ${e?.message ?? e}`); } }, 300_000);
+const { Memory } = await import('./memory.ts');
+const memory = new Memory(db, house, { log });
+setInterval(() => { try { memory.sweep(); } catch (e: any) { log(`memory: ${e?.message ?? e}`); } }, 300_000);
+const { Wall } = await import('./wall.ts');
+const wall = new Wall(db, house, visitors, { log });
+setInterval(() => { try { wall.index(); } catch (e: any) { log(`wall: ${e?.message ?? e}`); } }, 60_000);
+const deskState = desk.stateExtra.bind(desk);
+desk.stateExtra = () => { const d = deskState(); return { ...d, ...work.stateMore(), ...closed.stateMore(), parts: { ...d.parts, work: true, record: true, curtains: true, memory: true, wall: true } }; };
+setInterval(() => work.sweep().catch((e) => log(`work: ${e?.message ?? e}`)), 30_000);
+serve(db, house, emitters, log, desk, [visitors, record, work, closed, memory, wall, new RemoteMcp(db, house, desk), docs]);
 setInterval(() => desk.sweep(), 3600_000);
 const cs = chainSetup();
 if (cs) {

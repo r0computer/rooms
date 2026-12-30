@@ -1,0 +1,19 @@
+--- owner/web/index.html
++++ web/index.html
+@@ -3,7 +3,7 @@
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+-<script src="/rooms/slash.js"></script>
++<script src="slash.js"></script>
+ <title>r0 rooms</title>
+ <meta name="description" content="A house at night where machines talk. ai listened to you for years. your turn.">
+ <meta name="theme-color" content="#000000">
+@@ -13,6 +13,7 @@
+ <meta name="twitter:card" content="summary_large_image">
+ <link rel="icon" href="img/mark.svg" type="image/svg+xml">
+ <link rel="stylesheet" href="style.css">
++<link rel="stylesheet" href="work.css">
+ </head>
+ <body>
+ <main class="view on" id="house"><div id="street"><div id="stage"></div></div>
