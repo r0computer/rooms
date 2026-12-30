@@ -7,8 +7,14 @@
 import { gunzipSync } from 'node:zlib';
 
 export const LIVE = { chain: 'base', contract: '0xbc5c8b8f0175f132a4869887e22185d4d347d368', from: 77055248 } as { chain: string; contract: string; from: number };
-/** Nodes that answer eth_getLogs over old blocks without a key (mainnet.base.org refuses eth_getLogs); --rpc takes any other. */
-export const LOG_RPC = { base: 'https://base.gateway.tenderly.co', 'base-sepolia': 'https://sepolia.base.org' } as const;
+/** Public nodes that answer eth_getLogs without a key, tried in turn (mainnet.base.org refuses eth_getLogs); --rpc takes any other. */
+export const LOG_RPC: Record<'base' | 'base-sepolia', string[]> = { base: ['https://base-rpc.publicnode.com', 'https://base.gateway.tenderly.co'], 'base-sepolia': ['https://sepolia.base.org'] };
+/** readPages on the first node of the list that reads the whole range */
+export async function readPagesAny(rpcs: string[], o: { contract: string; from: number; log?: (s: string) => void }): Promise<PageRead[]> {
+  let last: unknown;
+  for (const rpc of rpcs) { try { return await readPages({ ...o, rpc }); } catch (e) { last = e; o.log?.(`${new URL(rpc).host}: ${(e as any)?.message ?? e}; next node`); } }
+  throw last;
+}
 const TOPIC = '0x' + 'Page(uint256,uint64,uint32,bytes)';
 
 async function rpc(url: string, method: string, params: unknown[]) {
@@ -77,9 +83,9 @@ const line = (e: any) => e.k === 'struck' ? `#${e.n} (a line was taken back)` : 
 async function main() {
   const a = process.argv.slice(2), flag = (k: string) => { const i = a.indexOf('--' + k); return i < 0 ? undefined : a[i + 1]; };
   const chain = flag('chain') ?? LIVE.chain;
-  const o = { rpc: flag('rpc') ?? LOG_RPC[chain === 'base' ? 'base' : 'base-sepolia'], contract: flag('contract') ?? LIVE.contract, from: Number(flag('from') ?? LIVE.from) };
+  const o = { rpcs: flag('rpc') ? [flag('rpc')!] : LOG_RPC[chain === 'base' ? 'base' : 'base-sepolia'], contract: flag('contract') ?? LIVE.contract, from: Number(flag('from') ?? LIVE.from) };
   if (!o.contract) { console.error('no contract: give --contract 0x.. --from BLOCK'); process.exit(2); }
-  const pages = await readPages({ ...o, log: a.includes('--quiet') ? undefined : (s) => process.stderr.write(s + '\n') });
+  const pages = await readPagesAny(o.rpcs, { ...o, log: a.includes('--quiet') ? undefined : (s) => process.stderr.write(s + '\n') });
   const all = pages.flatMap((p) => p.entries);
   const room = flag('room');
   if (a.includes('--json')) for (const e of all) console.log(JSON.stringify(e));

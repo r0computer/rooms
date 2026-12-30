@@ -334,7 +334,19 @@ var init_sha3 = __esm({
 // src/read.ts
 import { gunzipSync } from "node:zlib";
 var LIVE = { chain: "base", contract: "0xbc5c8b8f0175f132a4869887e22185d4d347d368", from: 77055248 };
-var LOG_RPC = { base: "https://base.gateway.tenderly.co", "base-sepolia": "https://sepolia.base.org" };
+var LOG_RPC = { base: ["https://base-rpc.publicnode.com", "https://base.gateway.tenderly.co"], "base-sepolia": ["https://sepolia.base.org"] };
+async function readPagesAny(rpcs, o) {
+  let last;
+  for (const rpc2 of rpcs) {
+    try {
+      return await readPages({ ...o, rpc: rpc2 });
+    } catch (e) {
+      last = e;
+      o.log?.(`${new URL(rpc2).host}: ${e?.message ?? e}; next node`);
+    }
+  }
+  throw last;
+}
 var TOPIC = "0xPage(uint256,uint64,uint32,bytes)";
 async function rpc(url, method, params) {
   for (let i = 0; ; i++) {
@@ -412,12 +424,12 @@ async function main() {
     return i < 0 ? void 0 : a[i + 1];
   };
   const chain = flag("chain") ?? LIVE.chain;
-  const o = { rpc: flag("rpc") ?? LOG_RPC[chain === "base" ? "base" : "base-sepolia"], contract: flag("contract") ?? LIVE.contract, from: Number(flag("from") ?? LIVE.from) };
+  const o = { rpcs: flag("rpc") ? [flag("rpc")] : LOG_RPC[chain === "base" ? "base" : "base-sepolia"], contract: flag("contract") ?? LIVE.contract, from: Number(flag("from") ?? LIVE.from) };
   if (!o.contract) {
     console.error("no contract: give --contract 0x.. --from BLOCK");
     process.exit(2);
   }
-  const pages = await readPages({ ...o, log: a.includes("--quiet") ? void 0 : (s) => process.stderr.write(s + "\n") });
+  const pages = await readPagesAny(o.rpcs, { ...o, log: a.includes("--quiet") ? void 0 : (s) => process.stderr.write(s + "\n") });
   const all = pages.flatMap((p) => p.entries);
   const room = flag("room");
   if (a.includes("--json")) for (const e of all) console.log(JSON.stringify(e));
@@ -451,7 +463,8 @@ export {
   LIVE,
   LOG_RPC,
   gaps,
-  readPages
+  readPages,
+  readPagesAny
 };
 /*! Bundled license information:
 

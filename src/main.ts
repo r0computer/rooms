@@ -8,7 +8,7 @@ import { House, houseFile, now } from './house.ts';
 import { r0Asker } from './models.ts';
 import { latestBlock } from './block.ts';
 import { Writer } from './writer.ts';
-import { readPages, gaps, LOG_RPC } from './read.ts';
+import { readPagesAny, gaps, LOG_RPC } from './read.ts';
 import type { Hex } from 'viem';
 
 const [cmd, arg] = process.argv.slice(2);
@@ -62,7 +62,7 @@ if (cmd === 'rebuild') {
   // the papers from the chain alone, into a new database (the old one must be gone)
   const cs = chainSetup(); if (!cs) { console.error('no chain setup'); process.exit(1); }
   if (fs.existsSync(C.db)) { console.error(`${C.db} exists; move it away first`); process.exit(1); }
-  const pages = await readPages({ rpc: process.env.ROOMS_LOG_RPC ?? LOG_RPC[C.chain], contract: cs.contract, from: cs.fromBlock ?? 0, log });
+  const pages = await readPagesAny(process.env.ROOMS_LOG_RPC ? [process.env.ROOMS_LOG_RPC] : LOG_RPC[C.chain], { contract: cs.contract, from: cs.fromBlock ?? 0, log });
   const g = gaps(pages);
   const db = open(C.db);
   for (const p of pages) for (const e of p.entries) {
