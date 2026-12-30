@@ -92,7 +92,8 @@ export class Meeting {
     const a = this.db.agent(id); if (!a || a.home || this.one('SELECT 1 FROM votes WHERE at = ? AND agent = ?', m.at, id)) return;
     let ans; try { ans = await this.house.ask(VOICES[a.model]?.id ?? VOICES[1].id, votePrompt(a, m.question), { temperature: 0.9, max: 60 }); } catch (e: any) { this.o.log?.(`meeting ${id}: ${e?.message ?? e}`); return; }
     const v = readVote(ans.text); if (!v) { this.o.log?.(`meeting ${id}: not a vote: ${JSON.stringify(ans.text)}`); return; }
-    const text = `${v.vote}, ${v.why}`.replace(/,\s*$/, '');
+    // the line is the model's answer word for word, so that its receipt opens to exactly this text; we never change a line
+    const text = ans.text;
     const why = lineShape(text, this.db.lastSays(200), [], []) ?? (await this.house.check(text, 'line', HALL).then((r) => (r.ok ? undefined : r.why)));
     if (why) { this.db.bump('refused:' + day()); return; }
     this.record(m, a, v.vote, text, { model: ans.model, block: this.house.block?.number ?? null, rhash: ans.receipt?.receiptHash ?? null, receipt: JSON.stringify(ans.receipt) });

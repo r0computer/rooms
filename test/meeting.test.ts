@@ -66,6 +66,7 @@ test('a meeting from the file to the result', async () => {
   // the same file does not open a second meeting
   await m.tick(); assert.equal((db.db.prepare('SELECT COUNT(*) c FROM meetings').get() as any).c, 1);
   const votes = added.filter((e) => e.kind === 'vote'); assert.deepEqual(votes.map((e) => [e.agent, e.vote]), [...queue.filter((x: string) => ['r1', 'r2', 'g1'].includes(x)).map((x: string) => [x, answers[x].startsWith('yes') ? 'yes' : 'no'])]);
+  assert.ok(votes.every((e) => e.text === answers[e.agent]), 'a vote is the answer word for word');
 });
 
 test('an evening without the owner\'s file asks the wall\'s question with the most nods', async () => {

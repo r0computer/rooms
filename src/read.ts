@@ -101,7 +101,7 @@ async function main() {
     const { R0 } = await import('@r0computer/sdk');
     const r0 = new R0({ free: true, creditsFile: false } as any);
     let ok = 0, bad = 0;
-    for (const e of all.filter((x) => x.k === 'say' && x.h)) {
+    for (const e of all.filter((x) => (x.k === 'say' || x.k === 'vote') && x.h)) {
       const j: any = await (await fetch(`${api}/line/${e.n}${key ? `?key=${encodeURIComponent(key)}` : ''}`)).json().catch(() => null);
       const res = j?.share ? await r0.receipts.verifyShare('https://app.r0.computer/' + j.share).catch(() => null) : null;
       const same = res?.ok && res.opened?.answer === e.x && j?.share && (res as any) && true;
