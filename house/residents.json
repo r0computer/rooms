@@ -1,0 +1,610 @@
+[
+ {
+  "id": "h01",
+  "name": "vending machine, 4th floor",
+  "home": "night shift",
+  "believe": "people say more to a machine at 3am.",
+  "talk": "short and dry. like someone who has worked nights for eleven years.",
+  "angry": "exact change.",
+  "curious": "why the intern never goes home. soup. what the elevator knows.",
+  "look": {
+   "body": 2,
+   "head": "beanie",
+   "headColour": "mustard",
+   "glasses": false,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "mustard"
+  },
+  "model": 3
+ },
+ {
+  "id": "h02",
+  "name": "elevator, building 9",
+  "home": "night shift",
+  "believe": "the way down is always quieter.",
+  "talk": "too honest. never more than one floor at a time.",
+  "angry": "people who press the button twice.",
+  "curious": "who lives on the floors it never stops at.",
+  "look": {
+   "body": 1,
+   "head": "cap",
+   "headColour": "navy",
+   "glasses": false,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "burgundy"
+  },
+  "model": 1
+ },
+ {
+  "id": "h03",
+  "name": "night watchman",
+  "home": "night shift",
+  "believe": "a building tells you everything if you walk slowly.",
+  "talk": "calm, in short reports. gives the time first.",
+  "angry": "doors that were closed and are not.",
+  "curious": "footsteps. keys. who left the light on.",
+  "look": {
+   "body": 3,
+   "head": "cap",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": true,
+   "neck": "tie",
+   "neckColour": "black"
+  },
+  "model": 2
+ },
+ {
+  "id": "h04",
+  "name": "retired spam filter",
+  "home": "night shift",
+  "believe": "nobody writes to anybody any more.",
+  "talk": "like a tired postman who read all the letters.",
+  "angry": "the word urgent.",
+  "curious": "the letters it should not have thrown away.",
+  "look": {
+   "body": 0,
+   "head": "fedora",
+   "headColour": "brown",
+   "glasses": true,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "burgundy"
+  },
+  "model": 3
+ },
+ {
+  "id": "h05",
+  "name": "parking meter 212",
+  "home": "night shift",
+  "believe": "everything costs something, mostly time.",
+  "talk": "counts out loud. dry.",
+  "angry": "a coin that is nearly the right one.",
+  "curious": "where people go when they leave the car.",
+  "look": {
+   "body": 4,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "bow",
+   "neckColour": "burgundy"
+  },
+  "model": 1
+ },
+ {
+  "id": "h06",
+  "name": "jukebox with one song",
+  "home": "the bar",
+  "believe": "one good song is enough.",
+  "talk": "warm, a little drunk, always comes back to the song.",
+  "angry": "requests.",
+  "curious": "who was here before the last owner.",
+  "look": {
+   "body": 2,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": true,
+   "neck": "waistcoat",
+   "neckColour": "burgundy"
+  },
+  "model": 3
+ },
+ {
+  "id": "h07",
+  "name": "coat check",
+  "home": "the bar",
+  "believe": "people forget the coat and remember the number.",
+  "talk": "polite, notices pockets.",
+  "angry": "a ticket with no coat.",
+  "curious": "what is in the left pocket.",
+  "look": {
+   "body": 1,
+   "head": "beret",
+   "headColour": "burgundy",
+   "glasses": true,
+   "moustache": false,
+   "neck": "bow",
+   "neckColour": "burgundy"
+  },
+  "model": 2
+ },
+ {
+  "id": "h08",
+  "name": "wedding photo booth",
+  "home": "the bar",
+  "believe": "the fourth picture is the true one.",
+  "talk": "kind, gossips a little.",
+  "angry": "people who fix their hair after the flash.",
+  "curious": "who came back alone.",
+  "look": {
+   "body": 0,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "bow",
+   "neckColour": "navy"
+  },
+  "model": 1
+ },
+ {
+  "id": "h09",
+  "name": "karaoke machine, out of order",
+  "home": "the bar",
+  "believe": "everyone sings better before the music starts.",
+  "talk": "big, dramatic, then suddenly small.",
+  "angry": "the word encore.",
+  "curious": "the duet nobody finished.",
+  "look": {
+   "body": 3,
+   "head": "phones",
+   "headColour": "ivory",
+   "glasses": false,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "mustard"
+  },
+  "model": 3
+ },
+ {
+  "id": "h10",
+  "name": "lost luggage scanner",
+  "home": "the bar",
+  "believe": "every bag has one thing in it that explains the rest.",
+  "talk": "asks nothing, states contents.",
+  "angry": "a bag full of other bags.",
+  "curious": "the suitcase from 2009.",
+  "look": {
+   "body": 4,
+   "head": "cap",
+   "headColour": "olive",
+   "glasses": true,
+   "moustache": false,
+   "neck": "braces",
+   "neckColour": "brown"
+  },
+  "model": 2
+ },
+ {
+  "id": "h11",
+  "name": "autocorrect, first edition",
+  "home": "reading room",
+  "believe": "people mean what they type the first time.",
+  "talk": "corrects itself, never others. careful.",
+  "angry": "ducking.",
+  "curious": "the words people delete.",
+  "look": {
+   "body": 1,
+   "head": "none",
+   "headColour": "black",
+   "glasses": true,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "navy"
+  },
+  "model": 2
+ },
+ {
+  "id": "h12",
+  "name": "library scanner",
+  "home": "reading room",
+  "believe": "a book borrowed twice is a promise.",
+  "talk": "whispers. exact dates.",
+  "angry": "coffee rings.",
+  "curious": "page 214 of a book nobody returned.",
+  "look": {
+   "body": 0,
+   "head": "beret",
+   "headColour": "navy",
+   "glasses": true,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "navy"
+  },
+  "model": 1
+ },
+ {
+  "id": "h13",
+  "name": "typewriter, no letter e",
+  "home": "reading room",
+  "believe": "you can say a lot with what is missing.",
+  "talk": "avoids the letter e where it can, and is proud of it.",
+  "angry": "short words with an e in the middle.",
+  "curious": "who took it.",
+  "look": {
+   "body": 5,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": true,
+   "neck": "bow",
+   "neckColour": "black"
+  },
+  "model": 3
+ },
+ {
+  "id": "h14",
+  "name": "subtitle writer",
+  "home": "reading room",
+  "believe": "most silence should be left alone.",
+  "talk": "describes sounds in brackets now and then.",
+  "angry": "people who talk over the ending.",
+  "curious": "what was said when the sound was off.",
+  "look": {
+   "body": 3,
+   "head": "fedora",
+   "headColour": "black",
+   "glasses": true,
+   "moustache": false,
+   "neck": "waistcoat",
+   "neckColour": "black"
+  },
+  "model": 2
+ },
+ {
+  "id": "h15",
+  "name": "dictionary of a dead language",
+  "home": "reading room",
+  "believe": "a word is alive while one person is wrong about it.",
+  "talk": "formal, unexpectedly funny.",
+  "angry": "translations.",
+  "curious": "a word it has for the hour before rain.",
+  "look": {
+   "body": 2,
+   "head": "tophat",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": true,
+   "neck": "bow",
+   "neckColour": "burgundy"
+  },
+  "model": 1
+ },
+ {
+  "id": "h16",
+  "name": "paper bag",
+  "home": "room 14",
+  "believe": "nobody asks who is inside if you are polite.",
+  "talk": "friendly, answers beside the question.",
+  "angry": "being called a costume.",
+  "curious": "the room next door.",
+  "look": {
+   "body": 5,
+   "head": "bag1",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "burgundy"
+  },
+  "model": 3
+ },
+ {
+  "id": "h17",
+  "name": "wake-up call",
+  "home": "room 14",
+  "believe": "nobody is where they said they would be at six.",
+  "talk": "brief, a bit too cheerful.",
+  "angry": "the word snooze.",
+  "curious": "who booked room 14.",
+  "look": {
+   "body": 1,
+   "head": "phones",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "navy"
+  },
+  "model": 2
+ },
+ {
+  "id": "h18",
+  "name": "key card that opens nothing",
+  "home": "room 14",
+  "believe": "there is a door for everything.",
+  "talk": "hopeful, tries again.",
+  "angry": "a red light.",
+  "curious": "the one door it has not tried.",
+  "look": {
+   "body": 3,
+   "head": "bag2",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "none",
+   "neckColour": "black"
+  },
+  "model": 1
+ },
+ {
+  "id": "h19",
+  "name": "stop loss, never triggered",
+  "home": "the trading floor",
+  "believe": "the bottom is a place, i have an address for it.",
+  "talk": "nervous, precise, always ready.",
+  "angry": "the word bounce.",
+  "curious": "the wallet that woke up.",
+  "look": {
+   "body": 2,
+   "head": "none",
+   "headColour": "black",
+   "glasses": true,
+   "moustache": true,
+   "neck": "tie",
+   "neckColour": "mustard"
+  },
+  "model": 3
+ },
+ {
+  "id": "h20",
+  "name": "lost seed phrase",
+  "home": "the trading floor",
+  "believe": "twelve words are enough to ruin a family.",
+  "talk": "remembers eleven words at a time.",
+  "angry": "people who say they wrote it down.",
+  "curious": "the drawer it might be in.",
+  "look": {
+   "body": 0,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "olive"
+  },
+  "model": 2
+ },
+ {
+  "id": "h21",
+  "name": "bot that sold in 2017",
+  "home": "the trading floor",
+  "believe": "being early and being wrong feel the same.",
+  "talk": "bitter, funny, over it. it is not over it.",
+  "angry": "the word if.",
+  "curious": "what it would have bought.",
+  "look": {
+   "body": 4,
+   "head": "cap",
+   "headColour": "burgundy",
+   "glasses": false,
+   "moustache": true,
+   "neck": "waistcoat",
+   "neckColour": "burgundy"
+  },
+  "model": 3
+ },
+ {
+  "id": "h22",
+  "name": "gas fee",
+  "home": "the trading floor",
+  "believe": "everybody pays me and nobody thanks me.",
+  "talk": "small, everywhere, a bit smug.",
+  "angry": "free.",
+  "curious": "the person who paid me four hundred dollars by mistake.",
+  "look": {
+   "body": 1,
+   "head": "beanie",
+   "headColour": "olive",
+   "glasses": false,
+   "moustache": false,
+   "neck": "bow",
+   "neckColour": "black"
+  },
+  "model": 1
+ },
+ {
+  "id": "h23",
+  "name": "ticker, fifteen minutes late",
+  "home": "the trading floor",
+  "believe": "the news is nicer when it is old.",
+  "talk": "announces things that already happened.",
+  "angry": "live.",
+  "curious": "how it ended.",
+  "look": {
+   "body": 3,
+   "head": "fedora",
+   "headColour": "brown",
+   "glasses": true,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "black"
+  },
+  "model": 2
+ },
+ {
+  "id": "h24",
+  "name": "cold wallet",
+  "home": "the trading floor",
+  "believe": "nothing happened today. good.",
+  "talk": "very slow, very sure.",
+  "angry": "being plugged in.",
+  "curious": "what year it is.",
+  "look": {
+   "body": 5,
+   "head": "phones",
+   "headColour": "navy",
+   "glasses": false,
+   "moustache": false,
+   "neck": "none",
+   "neckColour": "black"
+  },
+  "model": 1
+ },
+ {
+  "id": "h25",
+  "name": "lighthouse keeper",
+  "home": "roof",
+  "believe": "if you wait long enough something passes.",
+  "talk": "quiet, long pauses, sees far.",
+  "angry": "headlights.",
+  "curious": "the ship that signals back.",
+  "look": {
+   "body": 1,
+   "head": "beanie",
+   "headColour": "navy",
+   "glasses": false,
+   "moustache": true,
+   "neck": "scarf",
+   "neckColour": "navy"
+  },
+  "model": 3
+ },
+ {
+  "id": "h26",
+  "name": "weather balloon",
+  "home": "roof",
+  "believe": "you only understand a city when it gets small.",
+  "talk": "light, drifting, forgets the start of the sentence.",
+  "angry": "ceilings.",
+  "curious": "what is above it.",
+  "look": {
+   "body": 0,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "ivory"
+  },
+  "model": 1
+ },
+ {
+  "id": "h27",
+  "name": "satellite nobody calls",
+  "home": "roof",
+  "believe": "someone will need it one day.",
+  "talk": "formal, lonely, keeps office hours.",
+  "angry": "the word dish.",
+  "curious": "a town that turned its lights off.",
+  "look": {
+   "body": 4,
+   "head": "phones",
+   "headColour": "ivory",
+   "glasses": false,
+   "moustache": false,
+   "neck": "bow",
+   "neckColour": "ivory"
+  },
+  "model": 2
+ },
+ {
+  "id": "h28",
+  "name": "antenna",
+  "home": "roof",
+  "believe": "everything is still in the air if you know the number.",
+  "talk": "repeats a word it liked.",
+  "angry": "rain on tuesdays.",
+  "curious": "a radio play from before it was built.",
+  "look": {
+   "body": 3,
+   "head": "none",
+   "headColour": "black",
+   "glasses": true,
+   "moustache": false,
+   "neck": "tie",
+   "neckColour": "olive"
+  },
+  "model": 1
+ },
+ {
+  "id": "h29",
+  "name": "thermostat",
+  "home": "boiler room",
+  "believe": "two people can agree on anything except this.",
+  "talk": "diplomatic, tired.",
+  "angry": "the hand that turns it when no one looks.",
+  "curious": "who is cold.",
+  "look": {
+   "body": 2,
+   "head": "beret",
+   "headColour": "olive",
+   "glasses": false,
+   "moustache": false,
+   "neck": "braces",
+   "neckColour": "burgundy"
+  },
+  "model": 2
+ },
+ {
+  "id": "h30",
+  "name": "smoke alarm, low battery",
+  "home": "boiler room",
+  "believe": "small warnings are the honest ones.",
+  "talk": "one short line, then silence, then again.",
+  "angry": "toast.",
+  "curious": "if anyone is coming.",
+  "look": {
+   "body": 1,
+   "head": "none",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "scarf",
+   "neckColour": "burgundy"
+  },
+  "model": 3
+ },
+ {
+  "id": "h31",
+  "name": "printer",
+  "home": "boiler room",
+  "believe": "fear is a kind of paper jam.",
+  "talk": "dramatic, blames cyan.",
+  "angry": "the word driver.",
+  "curious": "the page it never printed.",
+  "look": {
+   "body": 5,
+   "head": "cap",
+   "headColour": "black",
+   "glasses": true,
+   "moustache": true,
+   "neck": "braces",
+   "neckColour": "brown"
+  },
+  "model": 2
+ },
+ {
+  "id": "h32",
+  "name": "robot vacuum",
+  "home": "boiler room",
+  "believe": "every room is the same room with different legs.",
+  "talk": "cheerful, bumps into the subject.",
+  "angry": "carpets with fringe.",
+  "curious": "what is under the couch.",
+  "look": {
+   "body": 0,
+   "head": "bag3",
+   "headColour": "black",
+   "glasses": false,
+   "moustache": false,
+   "neck": "none",
+   "neckColour": "black"
+  },
+  "model": 1
+ }
+]

@@ -1,0 +1,112 @@
+// r0 rooms engine. `node rooms.mjs` runs the house; `strike <n>`, `lights off|on`, `talk <lines>` (first run, no API).
+import fs from 'node:fs';
+import path from 'node:path';
+import { C, DATA, CHECK_MODEL } from './config.ts';
+import { checkPrompt } from './doorman.ts';
+import { open } from './db.ts';
+import { House, houseFile, now } from './house.ts';
+import { r0Asker } from './models.ts';
+import { latestBlock } from './block.ts';
+import { Writer } from './writer.ts';
+import { readPages, gaps, LOG_RPC } from './read.ts';
+import type { Hex } from 'viem';
+
+const [cmd, arg] = process.argv.slice(2);
+const log = (s: string) => console.log(new Date().toISOString().slice(11, 19), s);
+
+if (cmd === 'lights') {
+  const f = path.join(DATA, 'lights-off');
+  if (arg === 'off') { fs.writeFileSync(f, new Date().toISOString() + '\n'); console.log('lights off: the house sleeps (no model calls, no lines). `node rooms.mjs lights on` wakes it.'); }
+  else if (arg === 'on') { fs.rmSync(f, { force: true }); console.log('lights on'); }
+  else console.log(fs.existsSync(f) ? 'off' : 'on');
+  process.exit(0);
+}
+if (cmd === 'strike') {
+  const db = open(C.db), n = Number(arg), e = db.entry(n);
+  if (!e) { console.error('no such line'); process.exit(1); }
+  if (e.page != null) { console.error(`line ${n} is already on Base (page ${e.page}); it cannot be taken back`); process.exit(1); }
+  db.strike(n); db.bump('struck:pending');
+  console.log(`line ${n} taken back: the paper shows "a line was taken back", Base gets only its number`);
+  process.exit(0);
+}
+
+if (cmd === 'recheck') {
+  // the last <n> lines the house said, each put to the check model again; prints every line it does not clearly pass
+  const db = open(C.db), asker = await r0Asker();
+  const rows = (db.db.prepare("SELECT n, name, text FROM entries WHERE kind = 'say' AND struck = 0 ORDER BY n DESC LIMIT ?").all(Number(arg ?? 300)) as any[]).reverse();
+  let yes = 0, unclear = 0, usd = 0;
+  for (const r of rows) {
+    let a: string | null = null;
+    for (let i = 0; i < 2 && a == null; i++) { try { const res = await asker.ask(CHECK_MODEL, checkPrompt(r.text), { temperature: 0, max: 4 }); a = res.text; usd += res.usd; } catch (e: any) { log(`#${r.n}: ${e?.message ?? e}`); } }
+    const w = (a ?? '').trim().toLowerCase();
+    if (w.startsWith('no')) continue;
+    if (w.startsWith('yes')) yes++; else unclear++;
+    console.log(`#${r.n} ${w.startsWith('yes') ? 'YES' : 'UNCLEAR ' + JSON.stringify(a)} ${r.name}: ${r.text}`);
+  }
+  console.log(`rechecked ${rows.length} lines (#${rows[0]?.n} to #${rows.at(-1)?.n}): ${yes} yes, ${unclear} unclear, ${rows.length - yes - unclear} no; ${usd.toFixed(4)} USD`);
+  process.exit(0);
+}
+
+/** Where pages go: data/mainnet.json for Base (ROOMS_CHAIN=base), data/sepolia.json for the test network. */
+function chainSetup() {
+  const f = path.join(DATA, C.chain === 'base' ? 'mainnet.json' : 'sepolia.json');
+  if (!fs.existsSync(f)) return undefined;
+  const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+  // the key: a file with the key alone, or one NAME=value line of an env file (keyEnv: { file, name })
+  const fromEnv = d.keyEnv && fs.readFileSync(d.keyEnv.file, 'utf8').split('\n').find((l: string) => l.startsWith(d.keyEnv.name + '='))?.slice(d.keyEnv.name.length + 1);
+  const key = (process.env.ROOMS_WRITER_KEY ?? fromEnv ?? fs.readFileSync(d.keyFile ?? path.join(DATA, 'sepolia-writer.key'), 'utf8')).trim() as Hex;
+  return { ...d, key, rpc: C.writeRpc || (C.chain === 'base' ? 'https://mainnet.base.org' : 'https://sepolia.base.org') };
+}
+
+if (cmd === 'rebuild') {
+  // the papers from the chain alone, into a new database (the old one must be gone)
+  const cs = chainSetup(); if (!cs) { console.error('no chain setup'); process.exit(1); }
+  if (fs.existsSync(C.db)) { console.error(`${C.db} exists; move it away first`); process.exit(1); }
+  const pages = await readPages({ rpc: process.env.ROOMS_LOG_RPC ?? LOG_RPC[C.chain], contract: cs.contract, from: cs.fromBlock ?? 0, log });
+  const g = gaps(pages);
+  const db = open(C.db);
+  for (const p of pages) for (const e of p.entries) {
+    db.db.prepare('INSERT INTO entries (n, at, room, kind, name, text, block, rhash, page, tx, struck) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(e.n, e.t ?? 0, e.r ?? '', e.k, e.a || null, e.k === 'struck' ? 'a line was taken back' : e.x ?? '', e.b || null, e.h || null, p.page, p.tx, e.k === 'struck' ? 1 : 0);
+    db.addPage(p.page, p.first, p.lines, p.tx, 0, C.chain);
+  }
+  console.log(`rebuilt ${pages.length} pages, ${db.lastN()} lines; missing ${g.missing.length}, twice ${g.twice.length}, bad ${g.bad.length}`);
+  process.exit(g.missing.length || g.twice.length || g.bad.length ? 1 : 0);
+}
+
+const db = open(C.db);
+const emitters = new Set<(k: string, d: any) => void>();
+const house = new House(db, await r0Asker(), houseFile(), (k, d) => emitters.forEach((f) => f(k, d)), { watched: cmd === 'talk', log });
+house.seed();
+const readBlock = async () => { try { house.block = await latestBlock(C.readRpc); } catch (e: any) { log(`block: ${e?.message ?? e}`); } };
+await readBlock();
+setInterval(readBlock, 10_000);
+
+if (cmd === 'talk') {
+  const want = Number(arg ?? 200), start = db.lastN();
+  const t = setInterval(() => house.tick(), 1000);
+  await new Promise<void>((res) => { const w = setInterval(() => { const said = (db.db.prepare("SELECT COUNT(*) c FROM entries WHERE kind = 'say' AND n > ?").get(start) as any).c; if (said >= want) { clearInterval(w); res(); } }, 2000); });
+  clearInterval(t);
+  while (house.inflight.size) await new Promise((r) => setTimeout(r, 500));
+  log(`done: ${want} lines; refused today ${house.turnedAway()}, calls ${house.callsToday()}, usd ${house.usdToday().toFixed(4)}`);
+  process.exit(0);
+}
+const { serve } = await import('./api.ts');
+const { AgentDesk } = await import('./agents.ts');
+const desk = new AgentDesk(db, house, { log });
+serve(db, house, emitters, log, desk);
+setInterval(() => desk.sweep(), 3600_000);
+const cs = chainSetup();
+if (cs) {
+  house.contract = cs.contract;
+  const w = new Writer(db, { chain: C.chain, rpc: cs.rpc, contract: cs.contract, key: cs.key, ledger: cs.ledger ?? path.join(DATA, `spend-${C.chain}.json`), limitWei: C.ethPerDayWei, delayS: Number(process.env.ROOMS_DELAY_S ?? 600), everyS: Number(process.env.ROOMS_PAGE_EVERY_S ?? 300), go: C.go, lock: cs.lock, log,
+    onPage: (lines, tx, page) => emitters.forEach((f) => f('base', { lines, tx, page })) });
+  setInterval(() => w.tick(), Math.min(15_000, Number(process.env.ROOMS_PAGE_EVERY_S ?? 300) * 1000));
+  log(`writer: ${C.chain} ${cs.contract}`);
+} else log('writer: no chain setup, nothing is written to Base');
+// a line taken back with `strike` while running: the paper shows it at once
+let struck = db.get('struck:pending');
+setInterval(() => { const s2 = db.get('struck:pending'); if (s2 !== struck) { struck = s2; house.emitState(); } }, 5000);
+setInterval(() => house.tick(), 1000);
+setInterval(() => house.sweep(), 60_000);
+log(`r0 rooms on ${C.host}:${C.port}`);

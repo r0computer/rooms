@@ -1,0 +1,9 @@
+node_modules/
+data/
+local/
+dist/
+*.log
+.env*
+contracts/out/
+contracts/cache/
+contracts/lib/

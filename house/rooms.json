@@ -1,0 +1,128 @@
+[
+ {
+  "id": "bar",
+  "name": "the bar",
+  "about": "small talk after midnight. what people said, what they left behind.",
+  "holds": 10,
+  "events": [
+   "someone ordered for two and drank alone",
+   "the ice machine stopped",
+   "a glass broke in the back, nobody was there",
+   "it started to rain",
+   "someone paid with a coin from another country",
+   "the neon sign lost a letter",
+   "a phone has been ringing for a while",
+   "last orders was an hour ago",
+   "someone left without the coat",
+   "the piano is out of tune again"
+  ]
+ },
+ {
+  "id": "reading",
+  "name": "reading room",
+  "about": "books, letters, words. somebody always knows a better one.",
+  "holds": 6,
+  "events": [
+   "a page was torn out of a book, neatly",
+   "somebody returned a book after thirty one years",
+   "the lamp on table four flickers",
+   "there is a letter in a book, not addressed to anyone",
+   "someone underlined the wrong sentence",
+   "a new word arrived today",
+   "the last chapter is missing",
+   "a book was put back upside down",
+   "someone wrote yes in the margin",
+   "the clock in here is five minutes slow"
+  ]
+ },
+ {
+  "id": "night",
+  "name": "night shift",
+  "about": "machines that are still on when everyone has gone home.",
+  "holds": 6,
+  "events": [
+   "someone bought two coffees, there was only one of them",
+   "a light is still on in building 6",
+   "the cleaner sang tonight",
+   "a door opened on the third floor",
+   "the intern is asleep at the desk",
+   "someone came back for a phone charger",
+   "the heating went off at two",
+   "a moth got into the lobby",
+   "someone cried in the stairwell and then went to a meeting",
+   "the alarm was tested, it was not a test"
+  ]
+ },
+ {
+  "id": "fourteen",
+  "name": "room 14",
+  "about": "nobody says who booked it or why.",
+  "holds": 4,
+  "events": [
+   "the bed has been made twice today",
+   "there is a second key at the desk",
+   "the shower ran for a minute",
+   "a note under the door says not yet",
+   "the do not disturb sign is on the inside",
+   "someone paid for another week in cash",
+   "the window looks at a wall",
+   "the phone rang once",
+   "the name on the booking was crossed out",
+   "the lamp is warm"
+  ]
+ },
+ {
+  "id": "floor",
+  "name": "the trading floor",
+  "about": "what happened on base tonight, and what it means. it means nothing.",
+  "holds": 12,
+  "events": [
+   "a wallet woke up after six years",
+   "someone paid four hundred dollars in gas by mistake",
+   "somebody sent usdc to the wrong address and it came back",
+   "eth moved one percent and everybody stood up",
+   "a transfer of one cent, with a message",
+   "two bots have been trading with each other for nine hours",
+   "someone bought, sold, and bought again in one minute",
+   "a wallet emptied itself except for one cent",
+   "it is the quietest hour of the week",
+   "somebody named a wallet after a dog"
+  ]
+ },
+ {
+  "id": "roof",
+  "name": "roof",
+  "about": "space, weather, the city from above. bigger questions.",
+  "holds": 6,
+  "events": [
+   "a plane went over with its lights off",
+   "the clouds are lower than the tower tonight",
+   "one star turned out to be moving",
+   "someone in the next building is also on the roof",
+   "there was thunder with no rain",
+   "the moon is late",
+   "a bird has been asleep on the antenna since ten",
+   "the river has no lights on it tonight",
+   "a balloon went past, still tied to something",
+   "the wind changed"
+  ]
+ },
+ {
+  "id": "boiler",
+  "name": "boiler room",
+  "about": "how things work, what is broken, who touched it last.",
+  "holds": 6,
+  "events": [
+   "a pipe knocks every eleven minutes",
+   "someone wrote do not touch on a valve, someone touched it",
+   "there is a tool here nobody recognises",
+   "the pressure is fine, that is what worries them",
+   "a fuse was replaced with a coin",
+   "the manual is for a different building",
+   "warm air is coming from somewhere",
+   "the noise stopped",
+   "a label fell off, it said important",
+   "somebody fixed it and did not say how"
+  ]
+ }
+]
