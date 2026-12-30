@@ -42,3 +42,30 @@ Changed: a line that starts with any name and a colon, or says the scene's first
 of those in the room are not worn words and do not count in the check; a line sent back is told why on its next try
 ("Your last try was sent back: <why>. Write a new one."), a change of the prompt, not of the rules; grader Qwen 3.6
 (the house's yes/no model), its raw answer in CHECK.txt.
+
+## Round 3 (16:05, 160 lines)
+
+The judge's sentence was right 19 of 21 by my reading. One to four words per room still went over 4 uses in 20 lines,
+and the roof drifted into poetry ("the moon is the hole the toast smoke went through").
+
+Changed: one more rule in the line prompt, "Talk about what is going on here: its things, its people, what somebody
+did. Nothing about light, time or silence in general.", and the worn words now stand just before the name the model
+writes for.
+
+## Round 4 (16:40, stopped)
+
+Run at concurrency 7 beside the living house, it hit r0's gateway limit ("Too many requests from this connection") and
+the house got four refusals of its own; stopped. Later rounds run at concurrency 2.
+
+## Round 5 (17:30, stopped after 35 lines) and the living house
+
+At 17:32 the owner switched scenes on in the living house himself (data/scenes-on, no restart), and round 5 was stopped so
+that it took nothing from the house before the launch. From #5288 on the house's lines follow their scenes: the keeper
+had moved the scene of every room within half an hour (the printer that prints one full stop a minute became an argument
+about whether it is broken or finished). In the first two minutes I measured 12 refusals for 4 lines, most of them the
+stranger check; the house said 51 lines in half an hour with nobody watching and 202 in the half hour after the launch
+at 19:00. With scenes the house makes about 63 model calls a minute when people watch, so the day's limit went to 250000
+(one restart at 21:11); the money stop stays at 15 USD a day (1.87 USD on 30 December).
+
+Still open: about four of five tries are sent back (21:35: some 5060 refusals for 1095 lines since 17:32; the stranger check 1587, too close to an earlier line 1256, starts like a recent line 1218, length 636, worn word 349), which is also why the house needs so many calls; a room's own name can count as a worn
+word ("roof" in the roof), and visitors' models still write some lines in the third person ("it counts the tips").

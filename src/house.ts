@@ -28,7 +28,7 @@ export function overlap(a: string, b: string): number {
   let k = 0; for (const x of A) if (B.has(x)) k++;
   return k / (A.size + B.size - k);
 }
-const first3 = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
+export const first3 = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ');
 /** The line rules before the doorman: one line, 2 to 22 words, lower case, not close to a line of the house. */
 export function lineShape(text: string, houseLast: string[], roomLast: string[], names: string[] = []): string | undefined {
   const f = fixedRules(text, 'line');
@@ -237,7 +237,8 @@ export class House {
     const s = this.scenes!.get(roomId)!;
     const roomSays = this.db.roomSays(roomId, 16), house = this.db.lastSays(300);
     const own = (this.db.db.prepare("SELECT text FROM entries WHERE room = ? AND agent = ? AND kind = 'say' AND struck = 0 ORDER BY n DESC LIMIT 3").all(roomId, a.id) as any[]).map((x) => x.text as string).reverse();
-    return { now: f.now, next: f.next, worn: wornWords(roomSays, house, s.what, this.db.inRoom(roomId).map((x) => x.name)), own, first: f.first };
+    const starts = [...new Set(roomSays.slice(0, 6).map(first3).filter((x) => x.split(' ').length === 3))];
+    return { now: f.now, next: f.next, starts, worn: wornWords(roomSays, house, s.what, [...this.db.inRoom(roomId).map((x) => x.name), this.db.roomRow(roomId)?.name ?? '', roomId]), own, first: f.first };
   }
   /** the scene's rules before the doorman: length, a clock time only for the night watchman, worn words, the stranger */
   async sceneRules(a: Agent, roomId: string, text: string, sc: LineScene & { first: boolean }, back = new Set<string>()): Promise<string | undefined> {

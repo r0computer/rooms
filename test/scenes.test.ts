@@ -86,6 +86,7 @@ test('worn words: three times in 16 lines of the room, or in more than 2.5% of 3
   assert.ok(w.includes('warm')); assert.ok(!w.includes('receipt'), 'scene word: allowed 5 times'); assert.ok(w.includes('screw'));
   assert.ok(!w.includes('the') && !w.includes('key'));
   assert.ok(wornWords(Array(16).fill('alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa'), []).length <= 14);
+  assert.ok(!wornWords(Array(6).fill('the roof leaks on the roof'), [], '', ['the roof']).includes('roof'), 'the room\'s own name is never worn');
   assert.equal(usesWorn('the WARM one', ['warm']), 'warm'); assert.equal(usesWorn('warmer', ['warm']), undefined);
   assert.ok(clockFront('0315. the hum stopped')); assert.ok(clockFront('3:15 the hum')); assert.ok(!clockFront('the hum stopped at 0315'));
 });
@@ -98,7 +99,9 @@ test('the scene prompt is the one of TALK.md', () => {
   assert.match(p, /- These words are worn out in this room, do not use them: warm, key\n- kettle already said: "one" "two"\. Say something else\./);
   assert.match(p, /The paper so far:\ncup: hi there\n\n\(worn out, do not use: warm, key\)\n\nkettle:$/);
   const q = linePrompt(a, { name: 'the bar', about: 'x.' }, [], undefined, undefined, { now: 'n' });
-  assert.ok(!q.includes('What has to happen now') && !q.includes('worn out') && !q.includes('already said'));
+  assert.ok(!q.includes('What has to happen now') && !q.includes('worn out') && !q.includes('already said') && !q.includes('Do not begin'));
+  const r = linePrompt(a, { name: 'the bar', about: 'x.' }, [], undefined, undefined, { now: 'n', starts: ['the key is', 'i told you'] });
+  assert.match(r, /- Do not begin with words a recent line began with: "the key is", "i told you"\. Do not say the last line again in other words; add one new thing\.\n/);
   assert.match(keeperPrompt(R, { what: 'w', pull: 'p' }, []), /How this scene began: w\nWhat they differ about: p/);
   assert.match(writerPrompt({ ...R, subject: 's.' }, []), /The room: the bar: a bar\. s\./);
 });
