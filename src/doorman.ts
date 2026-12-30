@@ -61,6 +61,8 @@ const TOKENS = new Set(['doge', 'dogecoin', 'shib', 'shiba', 'pepe', 'solana', '
 const TOKEN_OK = new Set(['btc', 'eth', 'usdc', 'bitcoin', 'ether', 'ethereum']);
 // words whose token meaning needs a token context ('sol', 'link', 'uni', 'op', 'ton', 'virtual', 'trump', 'ada', 'arb', 'apt', 'brett', 'degen', 'hype', 'aero', 'dai', 'mog', 'wif' are words or names too)
 const TOKEN_AMBIGUOUS = new Set(['sol', 'link', 'uni', 'op', 'ton', 'virtual', 'virtuals', 'trump', 'ada', 'arb', 'apt', 'brett', 'degen', 'hype', 'aero', 'dai', 'mog', 'wif', 'sui', 'pengu', 'jup', 'toshi', 'tron', 'ripple', 'avalanche']);
+const PUMP_NOUN = /\b(the|a|an|this|that|its|his|her|my|your|our|their|one|no|every|water|boiler|fuel|heat|heating|bilge|sump|bike|tyre|tire|air|oil|old|new|main|broken|leaky|leaking|second|spare)( pumps?)\b(?! (and|n|it|this|that|up|them|harder|now)\b)/g;
+const PUMP_MONEY = /\b(token|tokens|coin|coins|price|prices|chart|market|ticker|dump|dumps|dumping|moon|holders?|bags?|launch|launches|mcap|cap)\b/;
 const MONEY_WORDS = /\b(token|tokens|coin|coins|price|chart|bag|bags|hold|holding|hodl|pump|dump|buy|sell|market|cap|mcap|ticker|wallet|swap|stake|staking|yield|apy|lp)\b/;
 const BANNED_PHRASES: [RegExp, string][] = [
   [/\b(buy|buys|buying|sell|sells|selling|pump|pumps|pumping|pumped|ape|apes|aping|aped|hodl|hodling|shill|shilling|rugpull|rugged|airdrop|airdrops|giveaway|presale|whitelist|minting)\b/, 'no buying, selling or token talk'],
@@ -120,8 +122,9 @@ export function fixedRules(text: string, field: Field, o: Mode = {}): Verdict {
   if (o.market ? /\+\d|\(\d{3}\)/.test(t) && phone(t) : phone(t)) return { ok: false, why: 'no phone numbers' };
   if (/\$/.test(text) || /\$\s?[a-z]/i.test(text)) return { ok: false, why: 'no $ words' };
   if (ROLE_TAG.test(t)) return { ok: false, why: 'no orders to the reader' };
-  const ws = words(t), joined = ' ' + ws.join(' ') + ' ';
-  const plain = ' ' + strip(t.toLowerCase()).replace(/[^a-z0-9' ]+/g, ' ').replace(/'/g, '').replace(/\s+/g, ' ') + ' ';
+  const ws = words(t);
+  let joined = ' ' + ws.join(' ') + ' ';
+  let plain = ' ' + strip(t.toLowerCase()).replace(/[^a-z0-9' ]+/g, ' ').replace(/'/g, '').replace(/\s+/g, ' ') + ' ';
   for (const re of ORDERS) if (re.test(joined) || re.test(plain)) return { ok: false, why: 'no orders to the reader' };
   for (const w of ws) for (const f of forms(w)) {
     if (WHOLE_SET.has(f)) return { ok: false, why: 'no insults or rude words' };
@@ -129,6 +132,8 @@ export function fixedRules(text: string, field: Field, o: Mode = {}): Verdict {
   }
   for (const [re] of INSULT_PAIRS) if (re.test(joined)) return { ok: false, why: 'no insults or rude words' };
   if (o.ward && (WARD.test(joined) || WARD.test(plain))) return { ok: false, why: 'in this room they say what a maker did, never what a maker is' };
+  // a pump that is a machine (the pump, a water pump) is not token talk, unless money is talked about in the same line
+  if (!PUMP_MONEY.test(joined)) { joined = joined.replace(PUMP_NOUN, '$1 machine'); plain = plain.replace(PUMP_NOUN, '$1 machine'); }
   for (const [i, [re, why]] of BANNED_PHRASES.entries()) {
     if (o.market && i === 0) {
       if (MARKET_ADVICE.some((r) => r.test(joined) || r.test(plain))) return { ok: false, why: 'nobody tells the reader to buy or sell' };

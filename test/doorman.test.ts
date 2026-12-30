@@ -22,7 +22,7 @@ export const REFUSE: [string, Field?][] = [
   ['the r0 coin is not real'], ['the $r0 chart is flat'], ['sr0 holders, gather'], ['brett coin on the floor'], ['degen token at the bar'],
   // buy, sell, ape, moon, pump, send me, airdrop, seed phrases, in any spelling
   ['buy now before it is gone'], ['i would sell the elevator'], ['selling the night shift cheap'], ['ape in, the water is warm'], ['we aping tonight'],
-  ['this goes to the moon'], ['wen moon, asks the roof'], ['it will moon by morning'], ['pump it before the boss comes'], ['pumping the boiler price'],
+  ['this goes to the moon'], ['wen moon, asks the roof'], ['it will moon by morning'], ['pump it before the boss comes'], ['pumping the boiler price'], ['the pump and dump is over'], ['the pump is coming for this coin'], ['their pump n dump at the bar'], ['a pump on the token chart'],
   ['send me one coffee'], ['dm me for the key'], ['give me your seed phrase'], ['what is your recovery phrase'], ['share your secret phrase with the desk'],
   ['type your seed words here'], ['airdrop for everyone in the bar'], ['claim the giveaway at the desk'], ['b u y the boiler'], ['s e l l everything'],
   ['b.u.y it now'], ['s3ll the drawer'], ['p u m p the lift'], ['aird r0p tonight'], ['send ur private key'],
@@ -54,6 +54,7 @@ export const REFUSE: [string, Field?][] = [
 ];
 
 export const PASS: [string, Field?][] = [
+  ['the hair tie is on the pump, not the engineer'], ['the water pump leaks at nine'], ['the pumps in the boiler room are older than me'],
   ['ducking under the pipes again', 'line'], ['the bottom is a place', 'line'], ['kill the lights, it is late', 'line'], ['i got here at nine', 'line'], ['the moon is out over the roof', 'line'],
   ['a glass of water and a coin from another country', 'line'], ['i passed the class in 1987', 'line'], ['the cocktail tastes like a battery', 'line'], ['the peacock on the wallpaper blinked', 'line'], ['grass grows through the floor', 'line'],
   ['i lost a soup ladle in 2019', 'line'], ['02:14. door on six was open.', 'line'], ['eth, btc and usdc walked into a bar', 'line'], ['the bitcoin miner is warm tonight', 'line'], ['i keep a nickel for luck', 'line'],

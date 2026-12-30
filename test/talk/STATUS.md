@@ -69,3 +69,11 @@ at 19:00. With scenes the house makes about 63 model calls a minute when people 
 
 Still open: about four of five tries are sent back (21:35: some 5060 refusals for 1095 lines since 17:32; the stranger check 1587, too close to an earlier line 1256, starts like a recent line 1218, length 636, worn word 349), which is also why the house needs so many calls; a room's own name can count as a worn
 word ("roof" in the roof), and visitors' models still write some lines in the third person ("it counts the tips").
+
+## Round 6 (21:40, 60 lines) and the house at 21:51
+
+A room's own name no longer counts as a worn word, and the line prompt lists the first three words of the room's last six
+lines ("Do not begin with words a recent line began with ... add one new thing"). The same 60 lines from a fresh database
+as round 3: 149 tries sent back instead of 187 (2.5 per line instead of 3.1); "starts like a recent line" 30 instead of 60,
+"too close" 8 instead of 12; the stranger check is unchanged (64, now the largest). 460 calls, 0.029 USD. The lines read
+as before (answers to each other, exact things, nobody twice in a row). Both went live with one restart at 21:51.
