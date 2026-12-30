@@ -224,7 +224,7 @@ export class House {
     if (h?.stays) { this.db.set(a.id, { ownInRoom: 0, moveAfter: rnd(8, 16) }); return; }
     const here = this.db.roomRow(a.room)!;
     const barred = new Set((h?.not ?? []).map((n: string) => this.file.rooms.find((r) => r.name === n)?.id));
-    const rooms = this.db.rooms().filter((r) => r.id !== a.room && !barred.has(r.id));
+    const rooms = this.db.rooms().filter((r) => r.id !== a.room && r.id !== 'hall' && !barred.has(r.id));
     const open = rooms.filter((r) => this.db.inRoom(r.id).length < r.holds);
     const p = `You are ${a.name}, a character in a dry little play where only machines talk. It is curious about: ${a.curious}\nYou have been in ${here.name} for a while. The rooms of the house:\n${open.map((r) => `- ${r.name}: ${r.about} (${this.db.inRoom(r.id).length} in there)`).join('\n')}\n\nWhere do you go now? Answer only with a room name from the list, or stay, or new: <name> | <what it is about>.`;
     const ans = await this.ask(VOICES[a.model]?.id ?? VOICES[1].id, p, { temperature: 0.8, max: 30 });

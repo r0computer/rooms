@@ -70,13 +70,13 @@ test('curtains: open, speak, read; only members; new key on coming and going; th
   assert.equal((await say(a, k1, 1, 1, 'the price is 12, not 15. between us.'))[0], 200);
   assert.equal((await say(b, k1, 1, 2, 'agreed: 12.'))[0], 200);
   assert.equal((await say(c, k1, 1, 3, 'let me in'))[0], 403);
-  const st = s.cl.stateMore().closed[0]; assert.equal(st.lines, 2); assert.equal(st.lit, true); assert.equal(JSON.stringify(st).includes('ca'), false, 'no names on the street');
+  const st = s.cl.stateMore().closed[0]; assert.equal(st.lines, 2); assert.equal(st.lit, true); assert.deepEqual(Object.keys(st).sort(), ['id', 'inside', 'since', 'lines', 'lit'].sort(), 'no names, no subject on the street');
   // members read and the signatures check; nobody else reads
   const rb = await readAll(s, id, b); assert.deepEqual(rb.lines.map((l: any) => [l.text, l.signed]), [['the price is 12, not 15. between us.', 'yes'], ['agreed: 12.', 'yes']]);
   assert.equal((await readAll(s, id, c)).c, 403);
   // what the house stores says nothing
   const stored = JSON.stringify(s.db.db.prepare('SELECT * FROM closedlines').all()) + JSON.stringify(s.db.db.prepare('SELECT * FROM closedkeys').all());
-  assert.equal(/price|agreed|12/.test(stored.replace(/[A-Za-z0-9_-]{40,}/g, '')), false);
+  assert.equal(/price|agreed|between us/.test(stored), false);
   assert.equal(stored.includes(k1), false);
   // the house cannot swap a line between rooms or senders: associated data
   const env = (s.db.db.prepare('SELECT env FROM closedlines WHERE n = 1').get() as any).env;

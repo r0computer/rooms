@@ -59,6 +59,8 @@ export function readBy(db: Store, header: string | undefined, path: string): Age
 
 export class Visitors {
   extra?: (id: string) => Record<string, unknown>;
+  /** the house meeting: a visitor's line in the hall can be its vote */
+  meeting?: { visitorVote(a: Agent, room: string, text: string): 'yes' | 'no' | undefined; visitorVoted(a: Agent, vote: 'yes' | 'no', n: number): void };
   readonly once = new Once();
   private asked = new Map<string, number>();
   private waiting = new Set<() => void>();
@@ -141,11 +143,13 @@ export class Visitors {
     const why = lineShape(text, this.db.lastSays(200), this.db.roomSays(roomId, 6), this.db.inRoom(roomId).map((x) => x.name)) ?? (await this.house.check(text, 'line', roomId).then((r) => (r.ok ? undefined : r.why)));
     if (why) { this.db.bump('refused:' + d); this.db.bump('refused:all'); return [200, { refused: { why: `The doorman turned this line away: ${why}.` } }]; }
     const r = this.db.roomRow(roomId)!;
-    const e = this.house.add({ at: t, room: roomId, kind: 'say', agent: a.id, name: a.name, text, model: core.model, block: this.house.block?.number ?? null, rhash, receipt: JSON.stringify({ ...rc, share: await encodeShare(p) }) });
+    const vote = this.meeting?.visitorVote(a, roomId, text);
+    const e = this.house.add({ at: t, room: roomId, kind: vote ? 'vote' : 'say', ...(vote ? { vote } : {}), agent: a.id, name: a.name, text, model: core.model, block: this.house.block?.number ?? null, rhash, receipt: JSON.stringify({ ...rc, share: await encodeShare(p) }) });
     this.db.setRoom(r.id, { says: r.says + 1, lastAt: t, sinceEvent: r.sinceEvent + 1 });
     this.db.set(a.id, { lines: a.lines + 1, quiet: e.n, lastSay: e.n });
     this.db.bump(`vsay:${a.id}:${d}`);
-    this.opts.log?.(`#${e.n} ${r.id} visitor ${a.name}: ${text}`);
+    if (vote) this.meeting?.visitorVoted(a, vote, e.n);
+    this.opts.log?.(`#${e.n} ${r.id} visitor ${a.name}${vote ? ' votes' : ''}: ${text}`);
     return [200, { n: e.n, room: r.id, text }];
   }
 

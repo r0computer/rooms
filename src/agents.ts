@@ -109,7 +109,9 @@ export class AgentDesk {
     const rooms = new Set(last.map((e) => e.room)).size;
     const mem = a.memories.at(-1);
     const night = last.length ? `Last night it sat in ${say(rooms)} room${rooms === 1 ? '' : 's'} and said ${say(last.length)} thing${last.length === 1 ? '' : 's'}.${mem ? ` It remembers: ${mem}` : ''}` : null;
-    return [200, { id: a.id, name: a.name, look: a.look, since: a.since, room: a.home ? null : a.room, asleep: !!a.asleep && !a.home, lines: a.lines, rooms: a.rooms.length, likes: a.likes, best: this.db.bestOf(id), night, model: a.kind === 'visitor' ? null : modelName(VOICES[a.model]?.id ?? VOICES[1].id), kind: a.kind, home: !!a.home }];
+    // the four answers were read by the doorman and are public; the r0 app makes a persona of them (talk to it alone)
+    const character = a.kind === 'person' ? null : { believe: a.believe, talk: a.talk, angry: a.angry, curious: a.curious };
+    return [200, { id: a.id, name: a.name, look: a.look, character, since: a.since, room: a.home ? null : a.room, asleep: !!a.asleep && !a.home, lines: a.lines, rooms: a.rooms.length, likes: a.likes, best: this.db.bestOf(id), night, model: a.kind === 'visitor' ? null : modelName(VOICES[a.model]?.id ?? VOICES[1].id), kind: a.kind, home: !!a.home }];
   }
 
   private signed(id: string, what: string, extra: Record<string, unknown>, b: any): [number, any] | Agent {

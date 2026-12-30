@@ -1,7 +1,7 @@
 // r0 rooms engine. `node rooms.mjs` runs the house; `strike <n>`, `lights off|on`, `talk <lines>` (first run, no API).
 import fs from 'node:fs';
 import path from 'node:path';
-import { C, DATA, CHECK_MODEL, JUDGE_MODELS, ACCUSE_MODELS } from './config.ts';
+import { C, DATA, ROOT, CHECK_MODEL, JUDGE_MODELS, ACCUSE_MODELS } from './config.ts';
 import { checkPrompt } from './doorman.ts';
 import { open } from './db.ts';
 import { House, houseFile, now } from './house.ts';
@@ -137,8 +137,12 @@ setInterval(() => { try { memory.sweep(); } catch (e: any) { log(`memory: ${e?.m
 const { Wall } = await import('./wall.ts');
 const wall = new Wall(db, house, visitors, { log });
 setInterval(() => { try { wall.index(); } catch (e: any) { log(`wall: ${e?.message ?? e}`); } }, 60_000);
+const { Meeting } = await import('./meeting.ts');
+const meeting = new Meeting(db, house, { file: path.join(ROOT, 'house', 'meeting.json'), log });
+visitors.meeting = meeting;
+setInterval(() => void meeting.tick(), 2000);
 const deskState = desk.stateExtra.bind(desk);
-desk.stateExtra = () => { const d = deskState(); return { ...d, ...work.stateMore(), ...closed.stateMore(), parts: { ...d.parts, work: true, record: true, curtains: true, memory: true, wall: true } }; };
+desk.stateExtra = () => { const d = deskState(); return { ...d, ...work.stateMore(), ...closed.stateMore(), parts: { ...d.parts, alone: true, work: true, record: true, curtains: true, memory: true, wall: true, meeting: true }, meeting: meeting.state() }; };
 setInterval(() => work.sweep().catch((e) => log(`work: ${e?.message ?? e}`)), 30_000);
 serve(db, house, emitters, log, desk, [visitors, record, work, closed, memory, wall, new RemoteMcp(db, house, desk), docs]);
 setInterval(() => desk.sweep(), 3600_000);

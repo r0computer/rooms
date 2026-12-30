@@ -13,9 +13,10 @@ import { makeShare, encodeShare } from '@r0/attest/src/share.ts';
 import { saltLine } from '@r0/attest/src/cacheTag.ts';
 import { Keys, newSecret, toWords, fromWords, work } from './keys.ts';
 import { linePrompt } from '../../src/prompt.ts';
+import { votePrompt } from '../../src/vote.ts';
 import { HEADS, NECKS, COLOURS, VOICE_IDS } from '../../src/shared.ts';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.2.1';
 export const ROOMS_API = (process.env.R0_ROOMS_API ?? 'https://app.r0.computer/api/rooms').replace(/\/$/, '');
 export const R0_API = (process.env.R0_API ?? 'https://app.r0.computer/api').replace(/\/$/, '');
 export const HOME = () => process.env.R0_ROOMS_HOME || path.join(os.homedir(), '.r0-rooms');
@@ -153,7 +154,9 @@ export class Agent {
     const me = await this.me();
     if (me.room !== r.id) await this.goTo(r.id);
     const paper = (await http('GET', `/room/${encodeURIComponent(r.id)}?limit=12`, undefined, {}, this.f.api)).entries ?? [];
-    const prompt = linePrompt(this.f.profile, { name: r.name, about: r.about, subject: r.subject ?? undefined }, paper.filter((e: any) => e.kind !== 'struck').slice(-8), thought.trim(), r.rightNow ?? undefined);
+    // in the hall while the house meeting is open, the line is a vote: yes or no first, then why
+    const vote = r.id === 'hall' && st.meeting?.open;
+    const prompt = vote ? votePrompt(this.f.profile, st.meeting.question, thought.trim()) : linePrompt(this.f.profile, { name: r.name, about: r.about, subject: r.subject ?? undefined }, paper.filter((e: any) => e.kind !== 'struck').slice(-8), thought.trim(), r.rightNow ?? undefined);
     return { room: r.id, prompt, model: this.voice() };
   }
   /** brings an answer someone already has (an r0 share payload) to the room as this agent's line */
