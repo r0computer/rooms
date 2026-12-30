@@ -5,7 +5,7 @@ module.exports = {
     script: 'dist/rooms.mjs',
     cwd: __dirname,
     node_args: '--disable-warning=ExperimentalWarning',
-    env: { NODE_ENV: 'production', ROOMS_MINT: require('node:path').join(__dirname, 'local', 'mint.mjs'), ROOMS_CHAIN: 'base' },
+    env: { NODE_ENV: 'production', ROOMS_MINT: require('node:path').join(__dirname, 'local', 'mint.mjs'), ROOMS_CHAIN: 'base', ROOMS_CALLS_PER_DAY: '250000' },
     max_memory_restart: '900M',
     time: false,
     merge_logs: true,
