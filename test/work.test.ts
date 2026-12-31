@@ -53,11 +53,12 @@ function setup(o: { think?: (m: any[], model: string) => string } = {}) {
     },
   };
   // pretend Base: transfers we put in, two nodes that agree unless told otherwise
-  const chain = { head: 1000, txs: new Map<string, Seen[]>(), lie: false };
+  const chain = { head: 1000, txs: new Map<string, Seen[]>(), lie: false, down: false };
   const fakeChain = {
     async head() { return chain.head; },
     async isContract(a: string) { return a === '0x' + 'cc'.repeat(20); },
     async transfersIn(tx: string, to: string) {
+      if (chain.down) throw new Error('fetch failed');
       if (chain.lie) return { wait: 'the two Base nodes do not agree about this transaction' };
       const s = chain.txs.get(tx); if (!s) return { wait: 'the transaction is not on the chain (yet)' };
       if (chain.head - s[0].block < 10) return { wait: 'not deep' };
@@ -147,6 +148,11 @@ test('a locked order from posting to the opened work, paid by any wallet', async
   const [lst, lr] = await s.call('POST', `/work/${j.id}/paid`, payer.sign('work-paid', { job: j.id, tx: '0x' + '03'.repeat(32) }));
   assert.equal(lst, 409); assert.match(lr.why, /do not agree/);
   s.chain.lie = false;
+  // a Base node that does not answer is no refusal: 503 with a plain reason, so the payer's page asks again
+  s.chain.down = true;
+  const [dst, dr2] = await s.call('POST', `/work/${j.id}/paid`, payer.sign('work-paid', { job: j.id, tx: '0x' + '0d'.repeat(32) }));
+  assert.equal(dst, 503, JSON.stringify(dr2)); assert.match(dr2.why, /Base node did not answer/);
+  s.chain.down = false;
   // the house sees the exact amount by itself
   await s.work.sweep();
   const [, after] = await s.call('GET', `/work/${j.id}`);

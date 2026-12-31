@@ -26,7 +26,8 @@ const timedOut = (e) => e?.code === 'timeout';
 
 /**
  * The block for the pay sheet: "Pay from this wallet" when the page has a wallet, and always "Paid from somewhere else?".
- * o: { h, eth, chainId, token, payTo, dueMicro, tell(tx) -> Promise<{ ok, why, wait }>, done(), waitMs? (tests) }
+ * o: { h, eth, chainId, token, payTo, dueMicro, tell(tx) -> Promise<{ ok, why, wait }>, done(), sent?: { tx, at } (a transfer this device
+ *   sent earlier), keep?(tx | null) (remember or forget it), waitMs?, pollMs? (tests) }
  */
 export function payBlock(o) {
   const { h } = o, net = CHAINS[o.chainId] ?? { name: `chain ${o.chainId}`, unit: 'USDC' };
@@ -35,14 +36,17 @@ export function payBlock(o) {
   const say = (s) => { status.textContent = s; };
   let busy = false, stop = false;
 
+  // a definite no for a remembered transfer: forget it and offer the wallet again
+  const drop = () => { o.keep?.(null); btn.hidden = false; };
   // after a hash is known: tell the house until it has seen it 10 blocks deep
-  async function follow(tx) {
+  async function follow(tx, lead = `Sent (${short(tx)})`) {
+    o.keep?.(tx);
     for (let i = 0, absent = 0; i < 60 && !stop && document.contains(status); i++) {
       let r; try { r = await o.tell(tx); } catch (e) { r = { ok: false, why: e.message, wait: true }; }
-      if (r.wait && /not on the chain/.test(r.why) && ++absent > 12) { say(`${net.name} does not know ${short(tx)} after two minutes. A transfer on another network does not pay this job. Check the network in the wallet's activity, and paste the hash again once it shows there as done.`); return false; }
+      if (r.wait && /not on the chain/.test(r.why) && ++absent > 12) { drop(); say(`${net.name} does not know ${short(tx)} after two minutes. A transfer on another network does not pay this job. Check the network in the wallet's activity, and paste the hash again once it shows there as done.`); return false; }
       if (r.ok) { say('The house saw the payment on ' + net.name + '. Opening the work…'); o.done(); return true; }
-      if (!r.wait) { say(`The house did not take this transaction: ${r.why} Nothing more was paid. If you think it is right, check it on the explorer and paste the hash again.`); return false; }
-      say(`Sent (${short(tx)}). Waiting for ${net.name}: ${r.why} This takes about half a minute; you can keep this open.`);
+      if (!r.wait) { drop(); say(`The house did not take this transaction: ${r.why} Nothing more was paid. If you think it is right, check it on the explorer and paste the hash again.`); return false; }
+      say(`${lead}. Waiting for ${net.name}: ${r.why} This takes about half a minute; you can keep this open.`);
       await new Promise((ok) => setTimeout(ok, o.pollMs ?? 10_000));
     }
     if (!stop && document.contains(status)) say(`The house has not seen ${short(tx)} yet. It keeps looking by itself; open Your orders again later.`);
@@ -90,7 +94,7 @@ export function payBlock(o) {
         throw e;
       }
       if (typeof tx !== 'string' || !/^0x[0-9a-fA-F]{64}$/.test(tx)) throw new Said('The wallet answered without a transaction hash. Look at the wallet\'s activity: if the transfer was sent, paste its hash below.');
-      busy = false; btn.remove();
+      busy = false; btn.hidden = true;
       await follow(tx.toLowerCase());
     } catch (e) {
       say(e instanceof Said ? e.message : `The wallet said: ${String(e?.message ?? e).slice(0, 160)}. Nothing was paid unless the wallet shows a sent transfer. ${again}`);
@@ -114,5 +118,13 @@ export function payBlock(o) {
       h('p.dim.small', {}, `Paste the transaction hash. The house checks that it sent at least ${usdc(o.dueMicro)} ${net.unit} on ${net.name} to the worker, after the work was judged.`),
       h('div.row.wrow', {}, hash, nameBtn)));
   block.stop = () => { stop = true; };
+  // a transfer this device already sent (the tab was closed or reloaded meanwhile): follow it, and do not offer to pay twice
+  if (o.sent?.tx && /^0x[0-9a-f]{64}$/.test(o.sent.tx)) {
+    btn.hidden = true;
+    const min = Math.max(0, Math.round((Date.now() - (o.sent.at ?? Date.now())) / 60_000));
+    const lead = `This device sent ${short(o.sent.tx)} ${min < 1 ? 'a moment ago' : min === 1 ? 'a minute ago' : min < 120 ? `${min} minutes ago` : 'earlier'}`;
+    say(`${lead}. Asking the house about it…`);
+    queueMicrotask(() => follow(o.sent.tx, lead));
+  }
   return block;
 }

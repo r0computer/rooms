@@ -16,9 +16,13 @@ const fill = (el, ...kids) => el.replaceChildren(...kids.flat().filter((k) => k 
 const usdc = (j) => `${j.price} ${j.test ? 'test usdc' : 'usdc'}`;
 
 async function call(p, body, method) {
-  let r; try { r = await fetch(BASE + p, body !== undefined ? { method: method ?? 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' }); }
-  catch { throw new Error('The house did not answer. Check your connection and try again.'); }
+  // 20 s for every read: a stalled network (no bytes, no close) must end in a sentence, not in a sheet that waits for ever
+  const o = body !== undefined ? { method: method ?? 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' };
+  const t0 = Date.now();
+  let r; try { r = await fetch(BASE + p, { ...o, signal: AbortSignal.timeout?.(20_000) }); }
+  catch (e) { throw new Error(e?.name === 'TimeoutError' || Date.now() - t0 > 19_000 ? 'The house did not answer within 20 seconds. Check your connection and try again.' : 'The house did not answer. Check your connection and try again.'); }
   const j = await r.json().catch(() => null);
+  if (!j && r.status >= 500) throw Object.assign(new Error('The house did not answer (it may be starting again). Try again in a minute.'), { status: r.status });
   if (r.ok || r.status === 202) return j;
   throw Object.assign(new Error(j?.why ?? `The house answered ${r.status}.`), { status: r.status, body: j });
 }
@@ -215,15 +219,20 @@ async function payFlow(x, me, j) {
     const M = qr(link), n = M.length, cv = h('canvas.wqr', { width: (n + 8) * 6, height: (n + 8) * 6, ariaLabel: 'QR code of the payment link' }), g = cv.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000'; M.forEach((row, y) => row.forEach((c, x2) => { if (c) g.fillRect((x2 + 4) * 6, (y + 4) * 6, 6, 6); }));
     const copy = (s) => navigator.clipboard?.writeText(s);
-    const { payBlock } = await import('./pay.js?v=31012037'), eth = window.ethereum?.request ? window.ethereum : null;
+    const { payBlock } = await import('./pay.js?v=31014046'), eth = window.ethereum?.request ? window.ethereum : null;
     let shown = false; const opened = async () => { if (shown) return; shown = true; openFlow(x, me, await call('/work/' + j.id).catch(() => j)); };
     const tell = async (tx) => {
       try { await call(`/work/${j.id}/paid`, me.signed('work-paid', { job: j.id, tx })); return { ok: true }; } catch (e) {
         const v = await call('/work/' + j.id).catch(() => null); if (v?.state === 'paid') return { ok: true };
-        return { ok: false, why: e.message.replace(/\.$/, '') + '.', wait: /not on the chain|blocks deep|do not agree|did not answer/.test(e.message) };
+        // no answer, the house starting again (5xx), too fast (429) or a chain that is not there yet: wait and ask again; anything else is the house's no
+        const away = !e.status || e.status >= 500 || e.status === 429;
+        return { ok: false, why: e.message.replace(/\.$/, '') + '.', wait: away || /not on the chain|blocks deep|do not agree|did not answer/.test(e.message) };
       }
     };
-    const pb = payBlock({ h, eth, chainId: d.chainId, token: d.usdc, payTo: t.payTo, dueMicro: t.dueMicro, tell, done: opened });
+    // a transfer this device sent is remembered with the job, so a reload or a closed tab does not offer to pay a second time
+    const sent = m.sent?.tx && m.sent.due === t.dueMicro && m.sent.to === t.payTo.toLowerCase() ? m.sent : null;
+    const keep = (tx) => me.memo(j.id, { sent: tx ? { tx, at: Date.now(), due: t.dueMicro, to: t.payTo.toLowerCase() } : null });
+    const pb = payBlock({ h, eth, chainId: d.chainId, token: d.usdc, payTo: t.payTo, dueMicro: t.dueMicro, tell, done: opened, sent, keep });
     const late = h('p.dim.small', { role: 'status' });
     sheet('Pay the worker',
       h('p.dim', {}, `Checked here: both judges (${t.deliveries.map((v) => v.model.split('/').pop()).join(' and ')}) passed r0's hardware check on this device, signed exactly what they read, were asked the fixed question about your order, and said yes; and the two halves of the key open their copy.`),

@@ -464,7 +464,9 @@ export class Work {
     if (a.id !== j.payer && !ts.some((t) => t.worker === a.id)) return [403, { why: 'Only the payer or the worker names a payment.' }];
     if (typeof b.tx !== 'string' || !/^0x[0-9a-f]{64}$/.test(b.tx.toLowerCase())) return [400, { why: 'tx: the transaction hash' }];
     if (!ts.length) return [409, { why: 'Nothing waits for payment in this job.' }];
-    const res = await this.settle(j, ts, b.tx.toLowerCase(), false);
+    let res: { ok: boolean; why?: string };
+    // a Base node that does not answer is no refusal: the payer is told to try again, the house also keeps looking by itself
+    try { res = await this.settle(j, ts, b.tx.toLowerCase(), false); } catch { return [503, { why: 'A Base node did not answer; the house looks again by itself. Try again in a minute.' }]; }
     return res.ok ? [200, this.jobView(this.job(j.id)!)] : [409, { why: res.why }];
   }
   /** Checks one transaction against the waiting takes of a job and marks the one it pays. */
