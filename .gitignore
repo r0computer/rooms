@@ -13,3 +13,4 @@ program/*.tgz
 web/*
 !web/work.js
 !web/work.css
+!web/pay.js

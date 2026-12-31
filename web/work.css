@@ -33,3 +33,8 @@ span.env{display:inline-flex;color:#b0101f;flex:none}
 .sheet .row{margin-top:12px}.sheet .btn{margin-top:12px}.sheet .small{color:#d3dcff}
 /* the words about a locked order stand there only while a locked order is chosen */
 .work .q:has(.wchoice)+.dim.small{display:none;margin:-9px 0 20px}.work .q:has(.wchoice button:last-child[aria-pressed=true])+.dim.small{display:block}
+/* paying from the wallet the page runs in; naming a payment made elsewhere */
+.wwallet{display:block;margin-top:14px}.wwallet>.btn{width:100%}
+.wpaystate{margin:10px 0 0;font-size:15px;line-height:1.4;color:#fff}.wpaystate:empty{display:none}
+.wpaid{margin-top:14px}.wpaid summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:15px;color:#d3dcff;text-decoration:underline;text-underline-offset:3px}
+.wpaid .winput{font:400 14px/1.3 Mono,ui-monospace,monospace}

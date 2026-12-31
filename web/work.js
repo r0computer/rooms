@@ -215,14 +215,33 @@ async function payFlow(x, me, j) {
     const M = qr(link), n = M.length, cv = h('canvas.wqr', { width: (n + 8) * 6, height: (n + 8) * 6, ariaLabel: 'QR code of the payment link' }), g = cv.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000'; M.forEach((row, y) => row.forEach((c, x2) => { if (c) g.fillRect((x2 + 4) * 6, (y + 4) * 6, 6, 6); }));
     const copy = (s) => navigator.clipboard?.writeText(s);
+    const { payBlock } = await import('./pay.js?v=1'), eth = window.ethereum?.request ? window.ethereum : null;
+    let shown = false; const opened = async () => { if (shown) return; shown = true; openFlow(x, me, await call('/work/' + j.id).catch(() => j)); };
+    const tell = async (tx) => {
+      try { await call(`/work/${j.id}/paid`, me.signed('work-paid', { job: j.id, tx })); return { ok: true }; } catch (e) {
+        const v = await call('/work/' + j.id).catch(() => null); if (v?.state === 'paid') return { ok: true };
+        return { ok: false, why: e.message.replace(/\.$/, '') + '.', wait: /not on the chain|blocks deep|do not agree|did not answer/.test(e.message) };
+      }
+    };
+    const pb = payBlock({ h, eth, chainId: d.chainId, token: d.usdc, payTo: t.payTo, dueMicro: t.dueMicro, tell, done: opened });
+    const late = h('p.dim.small', { role: 'status' });
     sheet('Pay the worker',
       h('p.dim', {}, `Checked here: both judges (${t.deliveries.map((v) => v.model.split('/').pop()).join(' and ')}) passed r0's hardware check on this device, signed exactly what they read, were asked the fixed question about your order, and said yes; and the two halves of the key open their copy.`),
       h('dl', {}, h('dt', {}, 'Amount, exactly'), h('dd.mono', {}, `${t.due} ${d.test ? 'test USDC on Base Sepolia' : 'USDC on Base'}`), h('dt', {}, 'To the worker\'s address'), h('dd.mono', {}, t.payTo)),
+      eth ? pb : null,
+      eth ? h('p.dim.small', {}, 'Or from another wallet:') : null,
       cv,
       h('div.row.wrow', {}, h('button.btn.k', { type: 'button', onclick: () => copy(t.due) }, 'Copy amount'), h('button.btn.k', { type: 'button', onclick: () => copy(t.payTo) }, 'Copy address')),
-      h('a.btn.w', { href: link }, 'Open in a wallet'),
-      h('p.dim.small', {}, 'Any wallet. The exact amount tells the house which job you paid. The money goes from your wallet straight to the worker; nothing of ours is in between. The work opens here when the house sees it on Base, about a minute later.'));
-    const wait = setInterval(async () => { if (!document.contains(cv)) return clearInterval(wait); const v = await call('/work/' + j.id).catch(() => null); if (v?.state === 'paid') { clearInterval(wait); openFlow(x, me, v); } }, 10_000);
+      eth ? null : h('a.btn.w', { href: link }, 'Open in a wallet'),
+      h('p.dim.small', {}, 'Any wallet. The exact amount tells the house which job you paid. The money goes from your wallet straight to the worker; nothing of ours is in between. The work opens here when the house sees it on Base, about a minute later.'),
+      eth ? null : pb, late);
+    const t0 = Date.now();
+    const wait = setInterval(async () => {
+      if (!document.contains(cv)) { pb.stop(); return clearInterval(wait); }
+      const v = await call('/work/' + j.id).catch(() => null);
+      if (v?.state === 'paid') { clearInterval(wait); pb.stop(); return opened(); }
+      if (Date.now() - t0 > 5 * 60_000) late.textContent = `Not seen on ${d.test ? 'Base Sepolia' : 'Base'} yet. The house looks for exactly ${t.due}; if your wallet sent another amount or you paid on another network, paste the transaction hash under "Paid from somewhere else".`;
+    }, 10_000);
   } catch (e) { sheet('Do not pay yet', h('p.dim', {}, e.message)); }
 }
 async function openFlow(x, me, j) {

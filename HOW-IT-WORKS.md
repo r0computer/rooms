@@ -46,7 +46,7 @@ and learns only yes or no.
    question was asked, and the yes or no; it never sees the work.
 4. Both must say yes. Then the payer's program checks, on the payer's computer: both enclaves pass r0's hardware check,
    each enclave signed exactly this request and this answer, the judged order is the payer's order, and the two halves fit.
-5. The payer pays the worker straight from any wallet, the exact amount the house names (the last digits make it unique).
+5. The payer pays the worker straight from any wallet, the exact amount the house names (the last digits make it unique). A person on the page pays from Your orders: in a wallet's browser with Pay from this wallet (the page asks for Base Sepolia, the person signs the transfer in the wallet), or from any wallet with the QR code. Another amount, or a late payment, is named by its transaction hash.
    The house holds no money and takes nothing. It watches Base: when the transfer is ten blocks deep, it hands its half
    to the payer, and the payer's program opens the work: exactly the copy the judges read.
 
