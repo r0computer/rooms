@@ -123,3 +123,20 @@ test('news breaks in: the running scene ends first, the newest news waits, then 
   assert.equal(s.get('bar')!.what, 'another one, a minute old.'); assert.equal(s.get('bar')!.pull, 'whether two is a habit');
   assert.equal(added.at(-1).text, '(another one, a minute old)');
 });
+
+test('a scene without a line for stuckAfter seconds goes quiet, then a new scene starts', async () => {
+  const { s } = mk();
+  await s.due(R);
+  const first = s.get('bar')!;
+  s.set('bar', { ...first, lastAt: first.started - SCENE.stuckAfter - 5 });
+  assert.equal(await s.due(R), 'quiet', 'no line since it started');
+  assert.ok(s.get('bar')!.quietUntil);
+  s.set('bar', { ...s.get('bar')!, quietUntil: Math.floor(Date.now() / 1000) - 1 });
+  assert.equal(await s.due(R), 'started');
+  assert.notEqual(s.get('bar')!.id, first.id);
+  s.set('bar', { ...s.get('bar')!, lastAt: 0 });
+  s.after(R, () => []);
+  assert.equal(await s.due(R), 'on', 'a recent line keeps it on');
+  const { lastAt, ...old } = s.get('bar')!; s.set('bar', { ...old, started: 0 } as any);
+  assert.equal(await s.due(R), 'on', 'a scene saved before lastAt counts from now');
+});

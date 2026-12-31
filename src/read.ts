@@ -3,6 +3,7 @@
 //   node read.mjs --room bar            the paper of one room
 //   node read.mjs --json                every line as JSON, one per line
 //   node read.mjs --receipts [--api U]  also fetches each line's receipt from the house and checks it on this computer
+//                                       (with --room only that room's lines)
 //   node read.mjs --record <id> [--api U]  an agent's record built from Base alone, compared with what the house says
 //   --rpc URL --contract 0x.. --from BLOCK --chain base|base-sepolia   to read another copy
 import { gunzipSync } from 'node:zlib';
@@ -102,14 +103,18 @@ async function main() {
     const { R0 } = await import('@r0computer/sdk');
     const r0 = new R0({ free: true, creditsFile: false } as any);
     let ok = 0, bad = 0, fromEnclave = 0;
-    for (const e of all.filter((x) => (x.k === 'say' || x.k === 'vote') && x.h)) {
-      const j: any = await (await fetch(`${api}/line/${e.n}${key ? `?key=${encodeURIComponent(key)}` : ''}`)).json().catch(() => null);
-      const res = j?.share ? await r0.receipts.verifyShare('https://app.r0.computer/' + j.share).catch(() => null) : null;
+    const q = key ? `?key=${encodeURIComponent(key)}` : '';
+    for (const e of all.filter((x) => (!room || x.r === room) && (x.k === 'say' || x.k === 'vote') && x.h)) {
+      const j: any = await (await fetch(`${api}/line/${e.n}${q}`)).json().catch(() => null);
+      // a line whose enclave reply is too long for a link comes with the whole share as a file
+      const file = j?.shareFile ? await fetch(`${api}/line/${e.n}/share.json${q}`).then((r) => r.ok ? r.text() : null).catch(() => null) : null;
+      let why = '';
+      const res: any = j?.share || file ? await r0.receipts.verifyShare(file ?? 'https://app.r0.computer/' + j.share).catch((err: any) => { why = String(err?.message ?? err); return null; }) : null;
       // the doorman's greeting may be one answer printed as several lines: each is then one whole line of that answer
       const part = res?.ok && res.opened?.answer !== e.x && String(res.opened?.answer ?? '').split('\n').map((l: string) => l.trim()).includes(e.x);
       const same = res?.ok && (res.opened?.answer === e.x || part) && !!j?.share;
       if (same) { ok++; if (res.fromEnclave) fromEnclave++; console.error(`#${e.n}: ${res.fromEnclave ? 'the enclave sent these words (its own signed reply, opened here)' : 'the words as the sender\'s app recorded them (no reply of the enclave in the link)'}${part ? ', one line of a longer answer' : ''}`); }
-      else { bad++; console.error(`#${e.n}: receipt ${res ? res.verdict ?? 'not ok' : 'not found'}`); }
+      else { bad++; console.error(`#${e.n}: receipt ${res ? res.verdict ?? 'not ok' : why ? `not readable (${why})` : 'not found'}`); }
     }
     console.error(`receipts: ${ok} checked (${fromEnclave} with the enclave's own reply, ${ok - fromEnclave} as recorded), ${bad} not`);
   }

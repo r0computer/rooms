@@ -12,11 +12,11 @@ import { ROOT } from './config.ts';
 
 const now = () => Math.floor(Date.now() / 1000);
 const rnd = (a: number, b: number) => a + Math.floor(Math.random() * (b - a + 1));
-export const SCENE = { keepEvery: 7, maxLines: 36, quietMin: 40, quietMax: 70, reuseAfter: 14 * 86400, writeAfterUsed: 14, nextEvery: 3 };
+export const SCENE = { keepEvery: 7, maxLines: 36, quietMin: 40, quietMax: 70, reuseAfter: 14 * 86400, writeAfterUsed: 14, nextEvery: 3, stuckAfter: 240 };
 export const END_IT = 'End it. This is the last line about it.';
 
 export interface OwnerScene { id: string; what: string; pull: string }
-export interface Scene { id: string; what: string; pull: string; now: string; next: string; worn: string[]; lines: number; started: number; ending: number; quietUntil?: number }
+export interface Scene { id: string; what: string; pull: string; now: string; next: string; worn: string[]; lines: number; started: number; ending: number; quietUntil?: number; lastAt?: number }
 
 // ---- worn words ----
 const STOP = new Set(('about above after again against also among another anyone anything around away back been before behind being below between both came cannot could does doing done down each else even ever every from gets give goes going gone good have here hers herself himself into it\'s just keep kept know last like little long look made make many maybe mine more most much must need never next nobody none nothing once only other ours over same says seen should since some something somebody someone still such sure take than that that\'s them then there these they thing things this those though thought through time told took under until upon very want wants was\'nt well went were what when where which while whole whom whose will with without would yes yeah your yours yourself it\'ll i\'ll i\'ve i\'m don\'t didn\'t isn\'t wasn\'t can\'t won\'t doesn\'t aren\'t there\'s what\'s here\'s let\'s tonight right first just only already enough says said tell said really').split(/\s+/));
@@ -98,7 +98,7 @@ export class Scenes {
     const news = this.waiting.get(r.id);
     if (news) { // news is not one of the scenes of the file: it is not counted as used
       this.waiting.delete(r.id);
-      const s: Scene = { id: news.id, what: news.what, pull: news.pull, now: '', next: '', worn: [], lines: 0, started: t, ending: 0 };
+      const s: Scene = { id: news.id, what: news.what, pull: news.pull, now: '', next: '', worn: [], lines: 0, started: t, ending: 0, lastAt: t };
       this.set(r.id, s); this.host.add({ at: t, room: r.id, kind: 'event', text: `(${news.what.replace(/[.\s]+$/, '')})` });
       return s;
     }
@@ -112,7 +112,7 @@ export class Scenes {
       pick = [...own].sort((a, b) => (last.get(a.id) ?? 0) - (last.get(b.id) ?? 0))[0];
     }
     if (!pick) { this.set(r.id, undefined); return undefined; }
-    const s: Scene = { id: pick.id, what: pick.what, pull: pick.pull, now: '', next: '', worn: [], lines: 0, started: t, ending: 0 };
+    const s: Scene = { id: pick.id, what: pick.what, pull: pick.pull, now: '', next: '', worn: [], lines: 0, started: t, ending: 0, lastAt: t };
     this.set(r.id, s);
     this.db.db.prepare('INSERT INTO scene_used (room, id, at) VALUES (?, ?, ?)').run(r.id, pick.id, t);
     this.host.add({ at: t, room: r.id, kind: 'event', text: `(${pick.what.replace(/[.\s]+$/, '')})` });
@@ -161,7 +161,7 @@ export class Scenes {
   after(r: Pick<Room, 'id' | 'name' | 'about'>, paper: () => Entry[]): { quietFor?: number } {
     const s = this.get(r.id); if (!s) return {};
     if (s.ending || s.lines >= SCENE.maxLines) { const q = rnd(SCENE.quietMin, SCENE.quietMax); this.set(r.id, { ...s, lines: s.lines + 1, quietUntil: now() + q }); return { quietFor: q }; }
-    const lines = s.lines + 1; this.set(r.id, { ...s, lines });
+    const lines = s.lines + 1; this.set(r.id, { ...s, lines, lastAt: now() });
     if (lines % SCENE.keepEvery === 0) void this.keep(r, paper());
     return {};
   }
@@ -171,6 +171,10 @@ export class Scenes {
     const s = this.get(r.id);
     if (s?.quietUntil && s.quietUntil > now()) return 'quiet';
     if (!s || s.quietUntil) { await this.start(r); return 'started'; }
+    // a scene whose lines are all sent back (too close, starts alike) would never end, since only a line moves it:
+    // after stuckAfter seconds without a line the room goes quiet and the next turn after it starts a new scene
+    if (s.lastAt === undefined) { this.set(r.id, { ...s, lastAt: now() }); return 'on'; } // scenes from before lastAt: count from now
+    if (now() - s.lastAt > SCENE.stuckAfter) { this.set(r.id, { ...s, quietUntil: now() + rnd(SCENE.quietMin, SCENE.quietMax) }); return 'quiet'; }
     return 'on';
   }
 

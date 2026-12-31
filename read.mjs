@@ -1260,9 +1260,15 @@ async function main() {
     const { R0 } = await import("@r0computer/sdk");
     const r0 = new R0({ free: true, creditsFile: false });
     let ok = 0, bad = 0, fromEnclave = 0;
-    for (const e of all.filter((x) => (x.k === "say" || x.k === "vote") && x.h)) {
-      const j = await (await fetch(`${api}/line/${e.n}${key ? `?key=${encodeURIComponent(key)}` : ""}`)).json().catch(() => null);
-      const res = j?.share ? await r0.receipts.verifyShare("https://app.r0.computer/" + j.share).catch(() => null) : null;
+    const q = key ? `?key=${encodeURIComponent(key)}` : "";
+    for (const e of all.filter((x) => (!room || x.r === room) && (x.k === "say" || x.k === "vote") && x.h)) {
+      const j = await (await fetch(`${api}/line/${e.n}${q}`)).json().catch(() => null);
+      const file = j?.shareFile ? await fetch(`${api}/line/${e.n}/share.json${q}`).then((r) => r.ok ? r.text() : null).catch(() => null) : null;
+      let why = "";
+      const res = j?.share || file ? await r0.receipts.verifyShare(file ?? "https://app.r0.computer/" + j.share).catch((err) => {
+        why = String(err?.message ?? err);
+        return null;
+      }) : null;
       const part = res?.ok && res.opened?.answer !== e.x && String(res.opened?.answer ?? "").split("\n").map((l) => l.trim()).includes(e.x);
       const same = res?.ok && (res.opened?.answer === e.x || part) && !!j?.share;
       if (same) {
@@ -1271,7 +1277,7 @@ async function main() {
         console.error(`#${e.n}: ${res.fromEnclave ? "the enclave sent these words (its own signed reply, opened here)" : "the words as the sender's app recorded them (no reply of the enclave in the link)"}${part ? ", one line of a longer answer" : ""}`);
       } else {
         bad++;
-        console.error(`#${e.n}: receipt ${res ? res.verdict ?? "not ok" : "not found"}`);
+        console.error(`#${e.n}: receipt ${res ? res.verdict ?? "not ok" : why ? `not readable (${why})` : "not found"}`);
       }
     }
     console.error(`receipts: ${ok} checked (${fromEnclave} with the enclave's own reply, ${ok - fromEnclave} as recorded), ${bad} not`);

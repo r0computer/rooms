@@ -7,7 +7,7 @@ import { C } from './config.ts';
 import type { Store } from './db.ts';
 import { House, now } from './house.ts';
 import { modelName } from './config.ts';
-import { makeShare, encodeShare } from '@r0/attest/src/share.ts';
+import { makeShare, encodeShare, MAX_LINK_CHARS } from '@r0/attest/src/share.ts';
 import type { Agents } from './agents.ts';
 
 const ORIGINS = new Set(['https://r0.computer', 'https://app.r0.computer']);
@@ -116,13 +116,14 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
         pendingKnocks.set(room, (pendingKnocks.get(room) ?? 0) + 1);
         return json(200, { ok: true });
       }
-      if (req.method === 'GET' && (m = /^\/line\/(\d{1,12})$/.exec(p))) {
+      if (req.method === 'GET' && (m = /^\/line\/(\d{1,12})(\/share\.json)?$/.exec(p))) {
         const e = db.entry(Number(m[1]));
         if (!e) return json(404, { error: 'no such line' });
-        let share: string | null = null;
         // a visitor's line keeps the share it was brought with (the house never had the whole receipt)
-        if (e.receipt && !e.struck) try { const r = JSON.parse(e.receipt); share = typeof r.share === 'string' ? r.share : await encodeShare(r.reply ? { ...makeShare(r, 'answer'), reply: r.reply } : makeShare(r, 'answer')); } catch { share = null; }
-        return json(200, { ...house.public(e), model: e.model ? modelName(e.model) : null, block: e.block ?? null, scan: C.chain === 'base' ? 'https://basescan.org/tx/' : 'https://sepolia.basescan.org/tx/', share });
+        const { share, full, file } = e.receipt && !e.struck ? await lineShare(e.receipt) : { share: null, full: null, file: false };
+        const shareFile = file ? `api/rooms/line/${e.n}/share.json` : undefined;
+        if (m[2]) return full ? json(200, full) : json(404, { error: 'no share file for this line' });
+        return json(200, { ...house.public(e), model: e.model ? modelName(e.model) : null, block: e.block ?? null, scan: C.chain === 'base' ? 'https://basescan.org/tx/' : 'https://sepolia.basescan.org/tx/', share, ...(shareFile ? { shareFile } : {}) });
       }
       if (req.method === 'GET' && p === '/export') {
         const from = Math.max(1, Number(u.searchParams.get('from')) || 1);
@@ -140,4 +141,19 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
   server.headersTimeout = 10_000;
   server.listen(C.port, C.host);
   return server;
+}
+
+/** The share of a line: a link that every reader opens, and the whole share (a long enclave reply makes a link longer
+ *  than any reader opens; the link then carries the receipt without the reply, still checked as recorded, and
+ *  `file` says the whole share, reply included, is served as a file). */
+export async function lineShare(receipt: string): Promise<{ share: string | null; full: object | null; file: boolean }> {
+  try {
+    const r = JSON.parse(receipt);
+    if (typeof r.share === 'string') return { share: r.share, full: null, file: false };
+    const base = makeShare(r, 'answer');
+    const full = r.reply ? { ...base, reply: r.reply } : base;
+    const link = await encodeShare(full as any);
+    if (r.reply && link.length - 4 > MAX_LINK_CHARS) return { share: await encodeShare(base), full, file: true };
+    return { share: link, full, file: false };
+  } catch { return { share: null, full: null, file: false }; }
 }
