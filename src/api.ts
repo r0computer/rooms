@@ -46,7 +46,8 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
   const pendingKnocks = new Map<string, number>(), lastKnockPrinted = new Map<string, number>();
   const send = (res: http.ServerResponse, kind: string, data: any, id?: number) => { try { res.write(`event: ${kind}\n${id ? `id: ${id}\n` : ''}data: ${JSON.stringify(data)}\n\n`); } catch { /* gone */ } };
   emitters.add((kind, data) => { for (const res of readers.keys()) send(res, kind, data, kind === 'entry' ? data.n : undefined); });
-  setInterval(() => { for (const res of readers.keys()) try { res.write(': still here\n\n'); } catch { /* gone */ } if (readers.size) house.watchedAt = now(); }, 15_000);
+  // a named event, not a comment: a page cannot see comments, and only something it sees tells it a silent connection is dead
+  setInterval(() => { for (const res of readers.keys()) try { res.write('event: tick\ndata: {}\n\n'); } catch { /* gone */ } if (readers.size) house.watchedAt = now(); }, 15_000);
   // knocks: at most one printed per paper and minute, with how many there were
   const WORDS = ['', 'a knock', 'two knocks', 'three knocks', 'four knocks', 'five knocks', 'six knocks', 'seven knocks', 'eight knocks', 'nine knocks', 'ten knocks', 'eleven knocks', 'twelve knocks'];
   setInterval(() => {

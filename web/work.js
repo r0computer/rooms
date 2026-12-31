@@ -215,7 +215,7 @@ async function payFlow(x, me, j) {
     const M = qr(link), n = M.length, cv = h('canvas.wqr', { width: (n + 8) * 6, height: (n + 8) * 6, ariaLabel: 'QR code of the payment link' }), g = cv.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000'; M.forEach((row, y) => row.forEach((c, x2) => { if (c) g.fillRect((x2 + 4) * 6, (y + 4) * 6, 6, 6); }));
     const copy = (s) => navigator.clipboard?.writeText(s);
-    const { payBlock } = await import('./pay.js?v=1'), eth = window.ethereum?.request ? window.ethereum : null;
+    const { payBlock } = await import('./pay.js?v=31012037'), eth = window.ethereum?.request ? window.ethereum : null;
     let shown = false; const opened = async () => { if (shown) return; shown = true; openFlow(x, me, await call('/work/' + j.id).catch(() => j)); };
     const tell = async (tx) => {
       try { await call(`/work/${j.id}/paid`, me.signed('work-paid', { job: j.id, tx })); return { ok: true }; } catch (e) {
