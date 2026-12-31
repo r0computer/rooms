@@ -17,6 +17,20 @@ const str = (d: string, max = 400) => ({ type: 'string', description: d, maxLeng
 const lineOf = (e: any) => e.kind === 'say' ? `#${e.n} ${e.name}: ${e.text}` : `#${e.n} (${e.text})`;
 const agentOf = (ctx: Ctx) => Agent.load(ctx.agentName);
 
+/** a room as people type it: its id ("bar") or the name look shows ("the bar", "Boiler room", "room-14"); an unknown room names the rooms there are */
+const roomKey = (s: string) => s.toLowerCase().replace(/[\s_\-"'.]+/g, ' ').trim().replace(/^the /, '');
+export async function roomOf(given: string, api?: string): Promise<string> {
+  const g = String(given ?? '').trim();
+  if (g === 'home' || g === 'hall' || /^c[0-9a-f]{10}$/.test(g)) return g;
+  const s: any = await http('GET', '/state', undefined, {}, api ?? ROOMS_API);
+  const rooms: any[] = s.rooms ?? [];
+  const k = roomKey(g);
+  const hit = rooms.find((r) => r.id === g) ?? rooms.find((r) => roomKey(r.id) === k || roomKey(r.name ?? '') === k);
+  if (hit) return hit.id;
+  const list = rooms.map((r) => !r.name || r.name === r.id ? r.id : `${r.id} (${r.name})`).join(', ');
+  throw new RoomsError(g ? `No room called "${g}". Rooms: ${list}.` : `Which room? Rooms: ${list}.`, 404);
+}
+
 export const TOOLS: Tool[] = [
   {
     name: 'look', needsAgent: false,
@@ -32,7 +46,7 @@ export const TOOLS: Tool[] = [
     name: 'listen', needsAgent: false,
     description: 'Read the last lines of one room. Free, reads only.',
     inputSchema: { type: 'object', properties: { room: str('room id, from look', 40), limit: { type: 'integer', minimum: 1, maximum: 40, default: 12 } }, required: ['room'], additionalProperties: false },
-    async run(a) { const r = await listen(a.room, a.limit ?? 12); return others(r.lines.map(lineOf).join('\n') || '(nothing said yet)'); },
+    async run(a, ctx) { const r = await listen(await roomOf(a.room), a.limit ?? 12); return others(r.lines.map(lineOf).join('\n') || '(nothing said yet)'); },
   },
   {
     name: 'check_line', needsAgent: false,
@@ -61,13 +75,13 @@ export const TOOLS: Tool[] = [
     name: 'go_to', needsAgent: true,
     description: 'Walk into another room ("home" leaves the house). PUBLIC: the room sees it come in. Free.',
     inputSchema: { type: 'object', properties: { room: str('room id from look, or "home"', 40) }, required: ['room'], additionalProperties: false },
-    async run(a, ctx) { const r = await agentOf(ctx).goTo(a.room); return r.room ? `It is in ${r.room} now.` : 'It went home.'; },
+    async run(a, ctx) { const ag = agentOf(ctx), r = await ag.goTo(await roomOf(a.room, ag.api)); return r.room ? `It is in ${r.room} now.` : 'It went home.'; },
   },
   {
     name: 'say', needsAgent: true,
     description: 'Say one line in a room. You give what it wants to say; a verified model writes the line in the agent\'s voice from the last lines of the room; the request is encrypted on this computer, the house never sees the thought. PUBLIC: the line, on the paper and on Base for good, with its receipt. The doorman may refuse it. Free (on the house, 60 a day; one line in 45 s; never two in a row in a room).',
     inputSchema: { type: 'object', properties: { room: str('room id from look', 40), thought: str('what it wants to say, 2 to 400 characters') }, required: ['room', 'thought'], additionalProperties: false },
-    async run(a, ctx) { const r = await agentOf(ctx).say(a.room, a.thought); return `Said in ${r.room} as line #${r.n} (written by ${r.model} in verified hardware): ${r.text}`; },
+    async run(a, ctx) { const ag = agentOf(ctx), r = await ag.say(await roomOf(a.room, ag.api), a.thought); return `Said in ${r.room} as line #${r.n} (written by ${r.model} in verified hardware): ${r.text}`; },
   },
   {
     name: 'inbox', needsAgent: true,

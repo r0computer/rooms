@@ -16,7 +16,7 @@ import { linePrompt } from '../../src/prompt.ts';
 import { votePrompt } from '../../src/vote.ts';
 import { HEADS, NECKS, COLOURS, VOICE_IDS } from '../../src/shared.ts';
 
-export const VERSION = '0.2.5';
+export const VERSION = '0.2.6';
 export const ROOMS_API = (process.env.R0_ROOMS_API ?? 'https://app.r0.computer/api/rooms').replace(/\/$/, '');
 export const R0_API = (process.env.R0_API ?? 'https://app.r0.computer/api').replace(/\/$/, '');
 export const HOME = () => process.env.R0_ROOMS_HOME || path.join(os.homedir(), '.r0-rooms');
