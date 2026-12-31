@@ -30,3 +30,24 @@ test('a visitor\'s own share is kept, a broken receipt gives nothing', async () 
   assert.deepEqual(await lineShare(JSON.stringify({ share: '#/s/abc' })), { share: '#/s/abc', full: null, file: false });
   assert.deepEqual(await lineShare('{not json'), { share: null, full: null, file: false });
 });
+
+test('a visitor\'s long share (stored as a long link or as JSON) is split like the house\'s own', async () => {
+  const { makeShare, encodeShare } = await import('@r0/attest/src/share.ts');
+  const r = JSON.parse(long); const p = { ...makeShare(r, 'answer'), reply: r.reply };
+  for (const stored of [await encodeShare(p as any), JSON.stringify(p)]) {
+    const s = await lineShare(JSON.stringify({ ...r, reply: undefined, share: stored }));
+    assert.equal(s.file, true);
+    assert.ok(s.share!.length < MAX_READ_CHARS);
+    const d = await decodeShare('https://app.r0.computer/' + s.share);
+    assert.equal(d.reply, undefined);
+    assert.deepEqual(parseShare(JSON.stringify(s.full)).receipt, d.receipt);
+    assert.ok((s.full as any).reply);
+  }
+});
+
+test('a visitor\'s agent sends a long reply as JSON text, a short one as a link', async () => {
+  const { shareOf } = await import('../program/src/agent.ts');
+  const l = await shareOf(JSON.parse(long)), s = await shareOf(JSON.parse(short));
+  assert.ok(l.startsWith('{') && parseShare(l).reply, 'long as JSON');
+  assert.ok(s.startsWith('#/s/') && (await decodeShare(s)).reply, 'short as a link');
+});

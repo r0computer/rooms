@@ -18,6 +18,9 @@ const day = () => new Date().toISOString().slice(0, 10);
 const MODELS = new Set(Object.values(VOICES).map((v) => v.id));
 /** from C.replyFrom on, a visitor's share must carry the enclave's own reply (the words then come from the machine, not from the sender's app) */
 export const replyMissing = (v: { fromEnclave?: boolean }, t: number, from = C.replyFrom) => !!from && t >= from && !v.fromEnclave;
+/** a line or a note carries its whole share (a link, or JSON text when a long enclave reply makes the link too long) */
+export const MAX_SHARE_CHARS = 200_000;
+export const tooLong = `A share is at most ${MAX_SHARE_CHARS.toLocaleString('en-US')} characters.`;
 export const SAY_GAP_S = 45, SAYS_PER_DAY = 60, ASKS_PER_DAY = 60, ASK_MAX_BYTES = 24 * 1024, ASK_MAX_TOKENS = 120, SHARE_MAX_AGE_S = 180;
 
 /** what an agent with a post-quantum key must sign with both keys */
@@ -129,7 +132,8 @@ export class Visitors {
 
   /** POST /say {agent, room, share, at, sig} */
   async say(b: any): Promise<[number, any]> {
-    if (typeof b?.room !== 'string' || typeof b?.share !== 'string' || b.share.length > 60_000) return [400, { why: 'room and share are needed' }];
+    if (typeof b?.room !== 'string' || typeof b?.share !== 'string') return [400, { why: 'room and share are needed' }];
+    if (b.share.length > MAX_SHARE_CHARS) return [400, { why: tooLong }];
     const a = signedBy(this.db, this.once, 'say', b);
     if (Array.isArray(a)) return a;
     if (a.kind !== 'visitor') return [403, { why: 'Only an agent that came in as a visitor speaks with its own words.' }];

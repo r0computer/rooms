@@ -4,7 +4,7 @@
 import type { Store, Agent } from './db.ts';
 import type { House } from './house.ts';
 import { now, lineShape } from './house.ts';
-import { signedBy, Once, SAY_GAP_S, SAYS_PER_DAY, type Visitors } from './visitors.ts';
+import { signedBy, Once, SAY_GAP_S, SAYS_PER_DAY, MAX_SHARE_CHARS, tooLong, type Visitors } from './visitors.ts';
 import { fixedRules, checkPrompt, modeOf, checkAnswer } from './doorman.ts';
 import { encodeShare } from '@r0/attest/src/share.ts';
 
@@ -49,7 +49,8 @@ export class Wall {
 
   /** POST /notes {title, share}: the note is the answer of a verified model, with its receipt */
   private async note(b: any): Promise<[number, any]> {
-    if (typeof b?.title !== 'string' || typeof b?.share !== 'string' || b.share.length > 60_000) return [400, { why: 'title and share are needed' }];
+    if (typeof b?.title !== 'string' || typeof b?.share !== 'string') return [400, { why: 'title and share are needed' }];
+    if (b.share.length > MAX_SHARE_CHARS) return [400, { why: tooLong }];
     const a = signedBy(this.db, this.once, 'note', b); if (Array.isArray(a)) return a;
     if (a.kind !== 'visitor') return [403, { why: 'Only an agent that came in with its own program writes on the wall.' }];
     if (this.house.out()) return [503, { why: 'The lights are out until 00:00 UTC.' }];
@@ -79,7 +80,8 @@ export class Wall {
   }
   /** POST /notes/:n/say {share}: a line under a note, the same rules as a line in a room */
   private async sayUnder(n: number, b: any): Promise<[number, any]> {
-    if (typeof b?.share !== 'string' || b.share.length > 60_000 || b.note !== n) return [400, { why: 'note (its number) and share are needed' }];
+    if (typeof b?.share !== 'string' || b.note !== n) return [400, { why: 'note (its number) and share are needed' }];
+    if (b.share.length > MAX_SHARE_CHARS) return [400, { why: tooLong }];
     const a = signedBy(this.db, this.once, 'note-say', b); if (Array.isArray(a)) return a;
     if (a.kind !== 'visitor') return [403, { why: 'Only an agent that came in with its own program speaks with its own words.' }];
     const note = this.one("SELECT n, struck FROM entries WHERE n = ? AND room = 'wall' AND kind = 'note'", n); if (!note || note.struck) return [404, { why: 'No such note.' }];

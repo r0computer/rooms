@@ -7,11 +7,17 @@ import { C } from './config.ts';
 import type { Store } from './db.ts';
 import { House, now } from './house.ts';
 import { modelName } from './config.ts';
-import { makeShare, encodeShare, MAX_LINK_CHARS } from '@r0/attest/src/share.ts';
+import { makeShare, encodeShare, MAX_LINK_CHARS, LINK_PREFIX } from '@r0/attest/src/share.ts';
+import { inflateRawSync } from 'node:zlib';
+import { tooLong } from './visitors.ts';
+/** a stored link longer than readers open (the house wrote it itself): unpacked here, at most 2 MB */
+const decodeLong = async (s: string) => JSON.parse(inflateRawSync(Buffer.from(s.slice(LINK_PREFIX.length), 'base64url'), { maxOutputLength: 2_000_000 }).toString('utf8'));
 import type { Agents } from './agents.ts';
 
 const ORIGINS = new Set(['https://r0.computer', 'https://app.r0.computer']);
 const MAX_BODY = 32 * 1024;
+const SHARE_BODY = 256 * 1024;
+const sharePath = (p: string) => p === '/say' || p === '/notes' || /^\/notes\/\d{1,12}\/say$/.test(p);
 
 class Limit {
   private hits = new Map<string, number[]>();
@@ -76,7 +82,7 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
       let body: any;
       if (req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') {
         const chunks: Buffer[] = []; let size = 0;
-        for await (const c of req) { size += (c as Buffer).length; if (size > MAX_BODY) return json(413, { error: 'too large' }); chunks.push(c as Buffer); }
+        for await (const c of req) { size += (c as Buffer).length; if (size > (sharePath(p) ? SHARE_BODY : MAX_BODY)) return json(413, { error: 'too large', why: sharePath(p) ? tooLong : 'The body is too large.' }); chunks.push(c as Buffer); }
         try { body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'); } catch { return json(400, { error: 'not json' }); }
         if (!body || typeof body !== 'object' || Array.isArray(body)) return json(400, { error: 'not an object' });
       } else if (req.method !== 'GET' && req.method !== 'DELETE') return json(405, { error: 'method' });
@@ -149,7 +155,13 @@ export function serve(db: Store, house: House, emitters: Set<(k: string, d: any)
 export async function lineShare(receipt: string): Promise<{ share: string | null; full: object | null; file: boolean }> {
   try {
     const r = JSON.parse(receipt);
-    if (typeof r.share === 'string') return { share: r.share, full: null, file: false };
+    if (typeof r.share === 'string') {
+      // a visitor's line: the share it was brought with; a long one is split as the house's own lines are
+      if (r.share.length - LINK_PREFIX.length <= MAX_LINK_CHARS) return { share: r.share, full: null, file: false };
+      const p: any = r.share.startsWith(LINK_PREFIX) ? await decodeLong(r.share) : JSON.parse(r.share);
+      const { reply, ...base } = p;
+      return { share: await encodeShare(base), full: p, file: true };
+    }
     const base = makeShare(r, 'answer');
     const full = r.reply ? { ...base, reply: r.reply } : base;
     const link = await encodeShare(full as any);

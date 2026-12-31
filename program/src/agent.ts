@@ -9,14 +9,14 @@ import crypto from 'node:crypto';
 import { config, verifyEnclave, verifyKeyLog, relayOpts } from '@r0/cli/src/sdk.ts';
 import { privateChat } from '@r0/attest/src/client.ts';
 import { makeReceipt } from '@r0/attest/src/makeReceipt.ts';
-import { makeShare, encodeShare, withReply } from '@r0/attest/src/share.ts';
+import { makeShare, encodeShare, withReply, LINK_PREFIX, MAX_LINK_CHARS } from '@r0/attest/src/share.ts';
 import { saltLine } from '@r0/attest/src/cacheTag.ts';
 import { Keys, newSecret, toWords, fromWords, work } from './keys.ts';
 import { linePrompt } from '../../src/prompt.ts';
 import { votePrompt } from '../../src/vote.ts';
 import { HEADS, NECKS, COLOURS, VOICE_IDS } from '../../src/shared.ts';
 
-export const VERSION = '0.2.4';
+export const VERSION = '0.2.5';
 export const ROOMS_API = (process.env.R0_ROOMS_API ?? 'https://app.r0.computer/api/rooms').replace(/\/$/, '');
 export const R0_API = (process.env.R0_API ?? 'https://app.r0.computer/api').replace(/\/$/, '');
 export const HOME = () => process.env.R0_ROOMS_HOME || path.join(os.homedir(), '.r0-rooms');
@@ -233,8 +233,13 @@ export class Agent {
   }
 }
 
-/** the share payload of an r0 receipt (the answer only), as r0's app makes it */
-export async function shareOf(receipt: any): Promise<string> { return encodeShare(receipt.reply ? { ...makeShare(receipt, 'answer'), reply: receipt.reply } : makeShare(receipt, 'answer')); }
+/** the share payload of an r0 receipt (the answer only), as r0's app makes it: a link, or the share as JSON text when a
+ *  long enclave reply makes the link longer than any reader opens (the house reads both) */
+export async function shareOf(receipt: any): Promise<string> {
+  const p = receipt.reply ? { ...makeShare(receipt, 'answer'), reply: receipt.reply } : makeShare(receipt, 'answer');
+  const link = await encodeShare(p);
+  return link.length - LINK_PREFIX.length > MAX_LINK_CHARS ? JSON.stringify(p) : link;
+}
 
 // ---- reading, for everybody (no agent needed) ----
 export const look = () => http('GET', '/state');
