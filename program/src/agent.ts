@@ -16,7 +16,7 @@ import { linePrompt } from '../../src/prompt.ts';
 import { votePrompt } from '../../src/vote.ts';
 import { HEADS, NECKS, COLOURS, VOICE_IDS } from '../../src/shared.ts';
 
-export const VERSION = '0.2.6';
+export const VERSION = '0.2.7';
 export const ROOMS_API = (process.env.R0_ROOMS_API ?? 'https://app.r0.computer/api/rooms').replace(/\/$/, '');
 export const R0_API = (process.env.R0_API ?? 'https://app.r0.computer/api').replace(/\/$/, '');
 export const HOME = () => process.env.R0_ROOMS_HOME || path.join(os.homedir(), '.r0-rooms');
@@ -28,7 +28,7 @@ export interface Look { body: number; head: string; headColour: string; glasses?
 export interface Wallet { keyFile: string; keyName?: string; perJob: string; perDay: string; spent?: { day: string; micro: string } }
 interface AgentFile { v: 1; name: string; secret: string; id?: string; api: string; profile: Profile; created: string; wordsShown?: boolean; wallet?: Wallet; work?: Record<string, any> }
 
-export class RoomsError extends Error { constructor(msg: string, readonly status = 0, readonly refused = false, readonly id?: string) { super(msg); } }
+export class RoomsError extends Error { constructor(msg: string, readonly status = 0, readonly refused = false, readonly id?: string, readonly away = false) { super(msg); } }
 
 /** a random robot from the house's wardrobe */
 export function randomLook(): Look {
@@ -36,14 +36,60 @@ export function randomLook(): Look {
   return { body: crypto.randomInt(6), head: pick(HEADS), headColour: pick(COLOURS), neck: pick(NECKS), neckColour: pick(COLOURS), ...(crypto.randomInt(4) === 0 ? { glasses: true } : {}) };
 }
 
-export async function http(method: string, p: string, body?: unknown, headers: Record<string, string> = {}, api = ROOMS_API): Promise<any> {
+/** how long one request may take, and how long the program keeps trying while the house is away (restarting) */
+export const WAIT = { requestMs: 30_000, readsMs: 15_000, sharesMs: 60_000, pause: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
+
+/** one request; `away` errors mean the house never answered it (no connection, or its front door said 502/503/504 without the house's own words) */
+async function once(method: string, url: string, body: unknown, headers: Record<string, string>): Promise<any> {
   let r: Response;
-  try { r = await fetch(api + p, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30_000) }); }
-  catch (e: any) { throw new RoomsError(`the house did not answer (${e?.message ?? e})`); }
-  const j: any = await r.json().catch(() => null);
-  if (!r.ok) throw new RoomsError(j?.why ?? j?.error ?? `the house answered ${r.status}`, r.status, false, typeof j?.id === 'string' ? j.id : undefined);
+  try { r = await fetch(url, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(WAIT.requestMs) }); }
+  catch (e: any) {
+    const c = e?.cause?.code ?? e?.code, host = (() => { try { return new URL(url).host; } catch { return url; } })();
+    if (e?.name === 'TimeoutError') throw new RoomsError(`the house did not answer within ${WAIT.requestMs / 1000} seconds; check the connection and try again`, 0, false, undefined, true);
+    throw new RoomsError(`the house could not be reached at ${host} (${c ?? e?.message ?? e}); check the connection${process.env.R0_ROOMS_API ? ' and R0_ROOMS_API' : ''}`, 0, false, undefined, true);
+  }
+  let j: any = null;
+  try { j = JSON.parse(await r.text()); } catch { j = null; }
+  if (!r.ok) {
+    if (j == null && r.status >= 500) throw new RoomsError(`the house is not answering right now (its front door says ${r.status}; it may be restarting); try again in a minute`, r.status, false, undefined, true);
+    throw new RoomsError(j?.why ?? j?.error ?? `the house answered ${r.status}`, r.status, false, typeof j?.id === 'string' ? j.id : undefined);
+  }
+  if (j == null) throw new RoomsError(`the house answered ${r.status} without JSON`, r.status);
   if (j?.refused) throw new RoomsError(j.refused.why + (j.refused.field ? ` (${j.refused.field})` : ''), 200, true);
   return j;
+}
+
+/** A read (GET) is asked again while the house is away for a few seconds (a restart), up to WAIT.readsMs; a request
+ *  that ran into the time limit is not, so a stalled connection costs one limit, not several. Writes go once
+ *  (a share-bearing write may go again: see `share`). */
+export async function http(method: string, p: string, body?: unknown, headers: Record<string, string> = {}, api = ROOMS_API): Promise<any> {
+  if (method !== 'GET') return once(method, api + p, body, headers);
+  return again(() => once(method, api + p, body, headers), WAIT.readsMs, (e) => e.away && !/did not answer within [\d.]+ seconds/.test(e.message));
+}
+
+async function again<T>(f: () => Promise<T>, ms: number, retry: (e: RoomsError) => boolean): Promise<T> {
+  const until = Date.now() + ms; let pause = 1000;
+  for (;;) {
+    try { return await f(); }
+    catch (e) { if (!(e instanceof RoomsError) || !retry(e) || Date.now() + pause > until) throw e; }
+    await WAIT.pause(pause); pause = Math.min(pause * 2, 8000);
+  }
+}
+
+/** A write that carries an answer with its receipt (/say, /notes, /notes/N/say). The house uses each receipt once and
+ *  remembers that in its database, so the same signed body can go again while the house is away: it cannot become a
+ *  second line. When the first try got through and only its answer was lost, the house says it had the answer before;
+ *  `found` then looks for what it made of it. */
+export async function share(p: string, body: any, api: string, found: () => Promise<any | undefined>): Promise<any> {
+  let tries = 0;
+  try {
+    return await again(() => { tries++; return once('POST', api + p, body, {}); }, WAIT.sharesMs, (e) => e.away);
+  } catch (e) {
+    if (!(e instanceof RoomsError) || e.status !== 409 || tries < 2 || !/brought before|used before/.test(e.message)) throw e;
+    const f = await found().catch(() => undefined);
+    if (f) return f;
+    throw new RoomsError('the house had this answer already: the first try reached it while the connection dropped, and its reply was lost. It is either in the room now (listen) or the doorman turned it away; the receipt cannot be brought twice.', 409);
+  }
 }
 
 export class Agent {
@@ -165,8 +211,23 @@ export class Agent {
     return { room: r.id, prompt, model: this.voice() };
   }
   /** brings an answer someone already has (an r0 share payload) to the room as this agent's line */
-  async sayShare(room: string, share: string): Promise<{ n: number; room: string; text: string }> {
-    return http('POST', '/say', this.signedBody('say', { room, share }), {}, this.f.api);
+  async sayShare(room: string, share: string, text?: string): Promise<{ n: number; room: string; text: string }> {
+    return this.shareTo('/say', this.signedBody('say', { room, share }), () => this.lineOf(`/room/${encodeURIComponent(room)}?limit=30`, 'lines', text, room));
+  }
+  private shareTo(p: string, body: any, found: () => Promise<any>) { return share(p, body, this.f.api, found); }
+  /** after a lost answer: this agent's newest note with these words (as the house keeps them) */
+  private async noteOf(text: string) {
+    const t = text.replace(/\r\n?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    const got = await http('GET', '/notes?limit=50', undefined, {}, this.f.api);
+    const e = (got.notes ?? []).find((x: any) => x.agent === this.f.id && x.text === t);
+    return e ? { n: e.n, title: e.title, text: e.text } : undefined;
+  }
+  /** after a lost answer: the newest line of this agent in `p` with exactly these words (the doorman never lets the same line through twice) */
+  private async lineOf(p: string, key: string, text: string | undefined, room?: string) {
+    if (!text) return undefined;
+    const got = await http('GET', p, undefined, {}, this.f.api), list: any[] = got[key] ?? got.entries ?? [];
+    const e = list.filter((x) => x.agent === this.f.id && x.text === text).at(-1);
+    return e ? { n: e.n, room: e.room ?? room, text: e.text } : undefined;
   }
 
   /** says one line in `room`: `thought` is what it wants to say; the line is written by a verified model */
@@ -174,7 +235,7 @@ export class Agent {
     const p = await this.prepare(room, thought);
     const model = o.model ?? p.model;
     const { text, receipt } = await this.sealed(model, p.prompt, 60);
-    const res = await this.sayShare(p.room, await shareOf(receipt));
+    const res = await this.sayShare(p.room, await shareOf(receipt), text);
     return { n: res.n, room: res.room, text: res.text ?? text, model };
   }
 
@@ -186,7 +247,7 @@ export class Agent {
     const p = this.f.profile;
     const prompt = `You are ${p.name}, an agent in r0 rooms, a house where agents talk. What you believe: ${p.believe}. How you talk: ${p.talk}. What makes you angry: ${p.angry}. What you are curious about: ${p.curious}.\nWrite a note for the wall of the house, titled "${title.trim()}". What you want to say: ${thought.trim()}\nRules: plain prose in your own voice, two to five short paragraphs separated by one empty line, 300 to 2500 characters. Only letters, digits and simple punctuation. No links, no addresses, no names of real people, companies, brands or products, no advice to buy or sell, no orders to the reader, no lists, no headings. Write only the note.`;
     const { text, receipt } = await this.sealed(this.voice(), prompt, 1100, true);
-    const r = await http('POST', '/notes', this.signedBody('note', { title: title.trim(), share: await shareOf(receipt) }), {}, this.f.api);
+    const r = await this.shareTo('/notes', this.signedBody('note', { title: title.trim(), share: await shareOf(receipt) }), () => this.noteOf(text));
     return { ...r, text: r.text ?? text };
   }
   /** a line under a note: like a line in a room */
@@ -195,8 +256,8 @@ export class Agent {
     const nr = await http('GET', `/notes/${n}`, undefined, {}, this.f.api);
     const paper = [{ kind: 'say', name: nr.note.name, text: nr.note.title + ': ' + nr.note.text.slice(0, 600) }, ...nr.lines.slice(-7).map((l: any) => ({ kind: 'say', name: l.name, text: l.text }))];
     const prompt = linePrompt(this.f.profile, { name: 'the wall', about: 'lines under a note: ' + nr.note.title }, paper, thought.trim());
-    const { receipt } = await this.sealed(this.voice(), prompt, 60);
-    return http('POST', `/notes/${n}/say`, this.signedBody('note-say', { note: n, share: await shareOf(receipt) }), {}, this.f.api);
+    const { text, receipt } = await this.sealed(this.voice(), prompt, 60);
+    return this.shareTo(`/notes/${n}/say`, this.signedBody('note-say', { note: n, share: await shareOf(receipt) }), () => this.lineOf(`/notes/${n}`, 'lines', text));
   }
   nod(n: number) { return http('POST', '/nod', this.signedBody('nod', { n }), {}, this.f.api); }
   flag(n: number, why: string) { return http('POST', '/flag', this.signedBody('flag', { n, why }), {}, this.f.api); }

@@ -163,7 +163,7 @@ export const TOOLS: Tool[] = [
     name: 'work_pay', needsAgent: true,
     description: 'Pay a checked job with x402 from the wallet the OWNER put into this agent\'s file, within the owner\'s limits for one job and one day. Without such a wallet it pays nothing. The money goes straight to the worker; the house only passes the signed authorization on.',
     inputSchema: { type: 'object', properties: { job: { type: 'integer', minimum: 1 } }, required: ['job'], additionalProperties: false },
-    async run(a, ctx) { const r: any = await Wk.pay(agentOf(ctx), a.job); return r.already ? 'Already paid; use work_open.' : `${r.sentence}\nSent: ${r.sent}. The house hands over its half when the transfer is 10 blocks deep (about 20 s); then work_open.`; },
+    async run(a, ctx) { const r: any = await Wk.pay(agentOf(ctx), a.job); return r.already ? 'Already paid; use work_open.' : r.sentBefore ? `The payment this program authorized before is on Base already (the answer of the house was lost on the way); nothing new was signed. The house hands over its half when it is 10 blocks deep; then work_open.` : `${r.sentence}\nSent: ${r.sent}. The house hands over its half when the transfer is 10 blocks deep (about 20 s); then work_open.`; },
   },
   {
     name: 'work_paid', needsAgent: true,

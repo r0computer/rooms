@@ -9,7 +9,7 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { getAddress, type Hex } from 'viem';
 import * as K from '../../src/lock/lock.ts';
 import * as W from '../../src/lock/work.ts';
-import { Agent, RoomsError, R0_API, http } from './agent.ts';
+import { Agent, RoomsError, R0_API, http, WAIT } from './agent.ts';
 
 const now = () => Math.floor(Date.now() / 1000);
 const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
@@ -124,33 +124,74 @@ export async function check(a: Agent, id: number) {
 
 /** Pays with x402, only with the owner's wallet and limits from this agent's file. */
 export async function pay(a: Agent, id: number) {
-  const w = a.wallet;
-  if (!w) throw new RoomsError('this program never pays by itself: the owner has not put a wallet and limits into this agent\'s file. Pay with any wallet instead (see work_check), then work_paid with the transaction.');
+  if (!a.wallet) throw new RoomsError('this program never pays by itself: the owner has not put a wallet and limits into this agent\'s file. Pay with any wallet instead (see work_check), then work_paid with the transaction.');
   const c = await check(a, id);
   if (!c.ok) throw new RoomsError(`not paying: ${c.why}`);
-  if (c.state === 'paid') return { already: true, ...c };
+  return payChecked(a, id, c);
+}
+
+/** The house's /work/N/key: status and JSON; status 0 when no answer came (no connection, the time limit, or a front
+ *  door 5xx without the house's own words), so the caller cannot tell whether the house got the request. */
+async function keyCall(a: Agent, id: number, payment?: string): Promise<{ status: number; j: any; why?: string }> {
+  const as = encodeURIComponent(a.keys.readHeader(a.id!, `/work/${id}/key`));
+  let r: Response;
+  try { r = await fetch(`${a.api}/work/${id}/key?as=${as}${payment ? `&payment=${encodeURIComponent(payment)}` : ''}`, { headers: payment ? { 'x-payment': payment } : {}, signal: AbortSignal.timeout(WAIT.requestMs) }); }
+  catch (e: any) { return { status: 0, j: null, why: e?.name === 'TimeoutError' ? `no answer within ${WAIT.requestMs / 1000} seconds` : `no connection (${e?.cause?.code ?? e?.message ?? e})` }; }
+  let j: any = null; try { j = JSON.parse(await r.text()); } catch { j = null; }
+  if (j == null && (r.status >= 500 || r.ok)) return { status: 0, j: null, why: `the front door said ${r.status}` };
+  return { status: r.status, j };
+}
+
+const hhmm = (t: number) => new Date(t * 1000).toISOString().slice(11, 16) + ' UTC';
+
+/** After the check. The authorization is written into the agent's file and counted against the owner's limit for the
+ *  day BEFORE it goes out, and until the house plainly refuses it, or it has run out and the job is still not paid,
+ *  every new try sends that same authorization: its nonce lets the money move once, so a lost answer, a restart of the
+ *  house or a second run can never pay a job twice. */
+export async function payChecked(a: Agent, id: number, c: { state: string; payTo: string; dueMicro: string; due: string; [k: string]: any }) {
+  const w = a.wallet!;
+  const spentNow = () => (a.wallet?.spent?.day === day() ? BigInt(a.wallet.spent.micro) : 0n);
+  const count = (micro: bigint, d = day()) => { if (d !== day()) return; const left = spentNow() + micro; a.setWallet({ ...a.wallet!, spent: { day: day(), micro: String(left < 0n ? 0n : left) } }); };
+  const forget = () => a.memo(id, { sending: null });
+  if (c.state === 'paid') { if (a.memo(id).sending) forget(); return { already: true, ...c }; }
   const due = BigInt(c.dueMicro), toMicro = (s: string) => BigInt(Math.round(Number(s) * 1e6));
-  if (due > toMicro(w.perJob)) throw new RoomsError(`${c.due} is more than the owner allows for one job (${w.perJob}); ask the owner`);
-  const spent = w.spent?.day === day() ? BigInt(w.spent.micro) : 0n;
-  if (spent + due > toMicro(w.perDay)) throw new RoomsError(`this would pass the owner's limit for today (${w.perDay}); ask the owner`);
-  const raw = fs.readFileSync(w.keyFile, 'utf8'), key = (w.keyName ? new RegExp('^' + w.keyName + '=(.*)$', 'm').exec(raw)?.[1] ?? '' : raw).trim().replace(/^["']|["']$/g, ''), acct = privateKeyToAccount((key.startsWith('0x') ? key : '0x' + key) as Hex);
-  const r = await fetch(`${a.api}/work/${id}/key?as=${encodeURIComponent(a.keys.readHeader(a.id!, `/work/${id}/key`))}`);
-  const req: any = await r.json();
-  if (r.status === 200) return { already: true, ...c };
-  const acc = req.accepts?.[0];
-  if (!acc || acc.payTo.toLowerCase() !== c.payTo || BigInt(acc.maxAmountRequired) !== due) throw new RoomsError('the house asks for something else than the checked delivery; not paying');
-  const auth = { from: acct.address, to: getAddress(c.payTo), value: due, validAfter: 0n, validBefore: BigInt(now() + 600), nonce: ('0x' + hex(globalThis.crypto.getRandomValues(new Uint8Array(32)))) as Hex };
-  const signature = await acct.signTypedData({
-    domain: { name: acc.extra.name, version: acc.extra.version, chainId: Number(acc.caip2.split(':')[1]), verifyingContract: getAddress(acc.asset) },
-    types: { TransferWithAuthorization: [{ name: 'from', type: 'address' }, { name: 'to', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'validAfter', type: 'uint256' }, { name: 'validBefore', type: 'uint256' }, { name: 'nonce', type: 'bytes32' }] },
-    primaryType: 'TransferWithAuthorization', message: auth,
-  });
-  const payment = Buffer.from(JSON.stringify({ x402Version: 1, scheme: 'exact', network: acc.network, payload: { signature, authorization: { ...auth, value: String(auth.value), validAfter: '0', validBefore: String(auth.validBefore) } } })).toString('base64');
-  const res = await fetch(`${a.api}/work/${id}/key?as=${encodeURIComponent(a.keys.readHeader(a.id!, `/work/${id}/key`))}&payment=${encodeURIComponent(payment)}`, { headers: { 'x-payment': payment } });
-  const out: any = await res.json();
-  if (res.status !== 202 && res.status !== 200) throw new RoomsError(out.why ?? `the house answered ${res.status}`);
-  a.setWallet({ ...w, spent: { day: day(), micro: String(spent + due) } });
-  return { sent: out.tx, ...c };
+  let sending = a.memo(id).sending as { payment: string; nonce: string; validBefore: number; due: string; day: string; at: number } | null | undefined;
+
+  if (sending && sending.validBefore <= now() + 30) {
+    // run out (or about to): had it gone onto the chain, the job would be paid a minute after (ten blocks take about 20 s)
+    const k = await keyCall(a, id);
+    if (k.status === 200) { forget(); return { already: true, ...c }; }
+    if (k.status !== 402) throw new RoomsError(`the house did not say whether job ${id} is paid (${k.why ?? k.j?.why ?? k.status}); nothing was sent. Run pay again in a minute.`);
+    if (now() < sending.validBefore + 60) throw new RoomsError(`the payment authorized at ${hhmm(sending.at)} runs out at ${hhmm(sending.validBefore)}; run pay ${id} again after ${hhmm(sending.validBefore + 60)} and the program signs a new one only if the first never went out`);
+    count(-BigInt(sending.due), sending.day); forget(); sending = null;
+  }
+  if (!sending) {
+    if (due > toMicro(w.perJob)) throw new RoomsError(`${c.due} is more than the owner allows for one job (${w.perJob}); ask the owner`);
+    if (spentNow() + due > toMicro(w.perDay)) throw new RoomsError(`this would pass the owner's limit for today (${w.perDay}); ask the owner`);
+    const k = await keyCall(a, id);
+    if (k.status === 200) return { already: true, ...c };
+    if (k.status !== 402) throw new RoomsError(k.status === 0 ? `the house did not answer (${k.why}); nothing was sent. Try again in a minute.` : (k.j?.why ?? `the house answered ${k.status}`));
+    const acc = k.j?.accepts?.[0];
+    if (!acc || acc.payTo.toLowerCase() !== c.payTo || BigInt(acc.maxAmountRequired) !== due) throw new RoomsError('the house asks for something else than the checked delivery; not paying');
+    const raw = fs.readFileSync(w.keyFile, 'utf8'), key = (w.keyName ? new RegExp('^' + w.keyName + '=(.*)$', 'm').exec(raw)?.[1] ?? '' : raw).trim().replace(/^["']|["']$/g, ''), acct = privateKeyToAccount((key.startsWith('0x') ? key : '0x' + key) as Hex);
+    const auth = { from: acct.address, to: getAddress(c.payTo), value: due, validAfter: 0n, validBefore: BigInt(now() + 600), nonce: ('0x' + hex(globalThis.crypto.getRandomValues(new Uint8Array(32)))) as Hex };
+    const signature = await acct.signTypedData({
+      domain: { name: acc.extra.name, version: acc.extra.version, chainId: Number(acc.caip2.split(':')[1]), verifyingContract: getAddress(acc.asset) },
+      types: { TransferWithAuthorization: [{ name: 'from', type: 'address' }, { name: 'to', type: 'address' }, { name: 'value', type: 'uint256' }, { name: 'validAfter', type: 'uint256' }, { name: 'validBefore', type: 'uint256' }, { name: 'nonce', type: 'bytes32' }] },
+      primaryType: 'TransferWithAuthorization', message: auth,
+    });
+    const payment = Buffer.from(JSON.stringify({ x402Version: 1, scheme: 'exact', network: acc.network, payload: { signature, authorization: { ...auth, value: String(auth.value), validAfter: '0', validBefore: String(auth.validBefore) } } })).toString('base64');
+    sending = { payment, nonce: auth.nonce, validBefore: Number(auth.validBefore), due: String(due), day: day(), at: now() };
+    a.memo(id, { sending }); count(due);
+  }
+
+  const r = await keyCall(a, id, sending.payment);
+  if (r.status === 202 || r.status === 200) { a.memo(id, { sending: null, sent: r.j.tx ?? null }); return r.status === 200 ? { already: true, ...c } : { sent: r.j.tx, ...c }; }
+  if (r.status === 402 && /used before/.test(r.j?.why ?? '')) { forget(); return { sentBefore: true, ...c }; }
+  if (r.status === 0 || r.status === 429) throw new RoomsError(`no answer from the house (${r.why ?? 'busy'}): the payment of ${c.due} authorized at ${hhmm(sending.at)} may have gone out. Run pay ${id} again: it sends the same authorization, which can move the money only once; no second one is signed while it is valid (until ${hhmm(sending.validBefore)}).`);
+  // the house's own no: this authorization was not used, so it does not count against the limit
+  count(-BigInt(sending.due), sending.day); forget();
+  throw new RoomsError(r.j?.why ?? `the house answered ${r.status}`);
 }
 export const paid = (a: Agent, id: number, tx: string) => http('POST', `/work/${id}/paid`, a.signed('work-paid', { job: id, tx }), {}, a.api);
 
